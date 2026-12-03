@@ -1,0 +1,49 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ❯ tests/unit/phase3.test.ts (19 tests | 1 failed) 3698ms
+   ✓ policy engine > allows edits only inside the accepted files, and always protects .claude and .git 3ms
+   ✓ policy engine > blocks destructive Git commands for everyone and file-changing commands for supervisors only 5ms
+   ✓ policy engine > finds the files a shell command plainly writes, and ignores what it cannot resolve 5ms
+   ✓ policy engine > recognises test commands from known runners and the project's own scripts 3ms
+   ✓ policy engine > allows the first failure plus the retry limit, then needs a reason 1ms
+   ✓ policy engine > classifies a failure from recorded facts 1ms
+   ✓ reversible installer > previews, installs only under .claude/, and uninstalls to a byte-identical repository 187ms
+   ✓ reversible installer > restores files it replaced or merged, byte for byte 105ms
+   ✓ reversible installer > removes only its own hook entries when the settings file changed after install 96ms
+   ✓ reversible installer > refuses a mission with no project 4ms
+   ✓ installed hooks > allows an in-scope edit and blocks an out-of-scope one with a scope-change request 125ms
+   ✓ installed hooks > lets the edit through once the user approves, and keeps blocking once the user declines 84ms
+   ✓ installed hooks > protects .claude, .git, excluded paths and anything outside the repository, without raising requests 131ms
+   ✓ installed hooks > limits what a supervisor may run, and blocks destructive Git for everyone  361ms
+   ✓ installed hooks > records test runs, classifies failures, and enforces the retry limit until a reason is recorded  1191ms
+   × installed hooks > holds shell commands that write files to the same scope as edits 236ms
+     → expected 'deny' to be 'none' // Object.is equality
+   ✓ installed hooks > detects a file a shell command changed out of scope, after the fact, and tells the session  562ms
+   ✓ installed hooks > reports installed agent files as out of date and rewrites them on request, keeping the records 125ms
+   ✓ installed hooks > blocks when Mission Control cannot be reached, and after uninstall the hooks are gone 77ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/phase3.test.ts > installed hooks > holds shell commands that write files to the same scope as edits
+AssertionError: expected 'deny' to be 'none' // Object.is equality
+
+Expected: "none"
+Received: "deny"
+
+ ❯ tests/unit/phase3.test.ts:340:94
+    338|     expect(decision(await pre('Bash', { command: 'echo done > src/repo…
+    339|     expect(decision(await pre('Bash', { command: `npm test > ${join(tm…
+    340|     expect(decision(await pre('Bash', { command: 'rm -rf dist && echo …
+       |                                                                                              ^
+    341|     expect(decision(await pre('Bash', { command: 'node -e "if (1 > 0) …
+    342|     expect(decision(await pre('Bash', { command: 'cd src && rm billing…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  13:39:03
+   Duration  4.80s (transform 226ms, setup 0ms, collect 561ms, tests 3.70s, environment 0ms, prepare 103ms)
+

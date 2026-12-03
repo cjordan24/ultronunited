@@ -57,6 +57,32 @@ export function checkCommand(command: string, supervisor: string | null, protect
   return ALLOW;
 }
 
+// Paths a shell command plainly writes to: redirect targets and the arguments of a few file
+// commands. Paths are returned with the directory they are relative to, following any `cd`.
+// Anything using a variable, a glob or a home shortcut is left out; the check made after the
+// command has run catches what this cannot see.
+export function writeTargets(command: string): { path: string; cd: string | null }[] {
+  // Quoted text is set aside first, so a ">" or ";" inside a string is not read as shell syntax.
+  const quoted: string[] = [];
+  const masked = command.replace(/"[^"]*"|'[^']*'/g, (q) => `\u0001${quoted.push(q.slice(1, -1)) - 1}\u0001`);
+  const restore = (t: string) => t.replace(/\u0001(\d+)\u0001/g, (_, n) => quoted[Number(n)]);
+  const REDIRECT = /\d?>>?\s*(?![&>])([^\s;&|()<>]+)/g;
+  const out: { path: string; cd: string | null }[] = [];
+  let cd: string | null = null;
+  for (const segment of masked.split(/&&|\|\||[;|\n]/)) {
+    for (const m of segment.matchAll(REDIRECT)) out.push({ path: restore(m[1]), cd });
+    const tokens = (segment.replace(REDIRECT, ' ').match(/\S+/g) ?? []).map(restore);
+    while (tokens.length && /^(sudo|env|xargs|command|time)$/.test(tokens[0])) tokens.shift();
+    const [cmd, ...rest] = tokens;
+    const args = rest.filter((t) => !t.startsWith('-'));
+    if (cmd === 'cd' && args[0]) cd = cd && !args[0].startsWith('/') ? `${cd}/${args[0]}` : args[0];
+    else if (/^(rm|rmdir|touch|truncate|tee|mv)$/.test(cmd ?? '')) out.push(...args.map((path) => ({ path, cd })));
+    else if (/^(cp|ln)$/.test(cmd ?? '') && args.length > 1) out.push({ path: args.at(-1)!, cd });
+    else if (/^(sed|perl)$/.test(cmd ?? '') && rest.some((t) => /^-[a-zA-Z]*i/.test(t)) && args.length > 1) out.push({ path: args.at(-1)!, cd });
+  }
+  return out.filter((t) => t.path && !/[$`*?~{]/.test(t.path + (t.cd ?? '')) && t.path !== '/dev/null');
+}
+
 const RUNNERS = /(?:^|[;&|(]\s*|\s)(?:vitest|jest|mocha|pytest|playwright\s+test|cargo\s+test|go\s+test|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test[\w:-]*)(?:\s|$)/i;
 
 // A test command is one that names a known runner or one of the project's own test scripts.

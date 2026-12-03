@@ -160,6 +160,23 @@ const MIGRATIONS: string[] = [
     used_at TEXT
   );
   `,
+  // 4: a fifth kind of hook record: a file found changed by a shell command after it ran.
+  `
+  CREATE TABLE blocked_actions_new (
+    id TEXT PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    target TEXT NOT NULL,
+    agent TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('scope','protected','command','retry','detected')),
+    reason TEXT NOT NULL,
+    scope_request_id TEXT REFERENCES scope_requests(id) ON DELETE SET NULL
+  );
+  INSERT INTO blocked_actions_new SELECT id, assignment_id, at, tool, target, agent, kind, reason, scope_request_id FROM blocked_actions;
+  DROP TABLE blocked_actions;
+  ALTER TABLE blocked_actions_new RENAME TO blocked_actions;
+  `,
 ];
 
 export function openDb(file: string): DB {

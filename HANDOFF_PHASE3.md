@@ -124,25 +124,27 @@ No test was deleted, skipped or weakened.
 `evidence/screenshots/phase3/`: the full set retaken, plus `desktop-mission-enforcement.png` and `mobile-mission-enforcement.png`. The `red-gold-glass/` and `phase2.1/` sets are untouched.
 
 ## Limitations
-- **Shell commands are not scope-checked.** A session can still change an out-of-scope file through Bash (for example with a redirect). Only Edit, Write and NotebookEdit are checked against the mission's files. The supervisor command list is a set of recognised forms, not a sandbox.
+- **Shell commands are scope-checked in two steps, and the second cannot undo.** See the addendum. A command whose text does not name the file it writes (a script, a variable, a glob) is only caught after it has run. Files Git ignores are never reported.
 - **Fail-closed means a stopped Mission Control blocks all edits and shell commands** in a project with enforcement installed, until it is started or the hook entries are removed.
 - **Hooks are tied to the server address at install time** (`http://127.0.0.1:4317` by default). If the port changes, uninstall and reinstall.
-- **The install is not refreshed.** Scope and rules are read live on every hook call, so approving a request takes effect at once, but agent files are written once. After editing an agent or changing the team, uninstall and reinstall.
-- **`.claude/settings.local.json` is not added to `.gitignore`.** While installed, `.claude/` shows as untracked in the project unless the project already ignores it. Mission Control does not touch `.gitignore`.
-- **Whether Claude Code merges hooks from `settings.json` and `settings.local.json`** is not stated in its documentation. It was not tested with a project that has hooks in both.
-- **Interactive sessions:** Claude Code holds back project hooks until the folder's trust dialog is accepted. Only `claude -p` sessions were exercised.
+- **Agent files are rewritten only when you press "Update installed files".** The panel says when they are out of date. Scope, rules and the retry limit are always read live.
+- **Mission Control does not touch `.gitignore`.** Claude Code itself added `**/.claude/settings.local.json` to your global Git ignore file during the live checks, so that file no longer shows as untracked; the installed agent files and hook script still do.
+- **Hooks in both `settings.json` and `settings.local.json`:** confirmed in a real session that Claude Code 2.1.334 runs both. One project, one hook of its own; not tested with many.
+- **Interactive sessions:** confirmed once, through a simulated terminal. Hooks run only after the folder's trust dialog is accepted, and that dialog defaults to "No, exit".
 - **NotebookEdit's input field name** could not be confirmed from the documentation. Both `file_path` and `notebook_path` are read; if neither is present the call is blocked.
 - **Test detection is by command wording.** A test run through an unrecognised wrapper script is not recorded and not limited.
 - **Classification is a rule of thumb from stored facts**, not a diagnosis. "Unknown" is common for a first failure after files have changed.
 - **Exclusions written as prose are not enforced**; only ones that are an existing path.
 - **Agent and model limits in resource profiles remain advisory.**
-- Carried over unchanged: no fallback when a model reply is declined or cut off; template matching is by keywords; the audit log has no retention limit; exports are not recorded.
+- **Declined and cut-off model replies** are still not retried automatically. A failed run now offers one explicit button to try the other model. That button has not been exercised in a browser test (the test server has no key), and neither failure has been seen from the real API.
+- Carried over unchanged: template matching is by keywords; the audit log has no retention limit; exports are not recorded.
 
 ## Outstanding
 - **Real model analysis:** done, see item 2. Open follow-up: decide whether to correct the cost estimate so it includes the output schema.
 - **Push to GitHub:** done at your request; Phases 2, 2.1 and 3, the script and the results are on `origin/main`.
 - **Deployment:** not requested.
-- **Phase 4** (Historian and Visual Documentation): not started; needs approval and its own roadmap.
+- **Cut-off check against the real API:** `npx tsx scripts/real-analysis-check.ts --cutoff --confirm-spend` (at most $0.02) is ready but not run; no key is set on this Mac.
+- **Phase 4** (Historian and Visual Documentation): not started; needs approval. Its starting brief is `HANDOFF_FOR_PHASE4.md`.
 
 ## Changed files in this phase
 ```
@@ -168,3 +170,43 @@ No new dependency.
 
 ## Final git status
 Branch `main`, three local commits ahead of `origin/main` (`a4faa57`): Phase 2 (`8e9ba35`), Phase 2.1 (`4204bfd`) and Phase 3 (the commit containing this file). Working tree clean after the commit. Later the same day these were pushed, followed by `8aa80d6` (analysis script) and `3be5f22` (analysis results). Local ref `refs/checkpoints/phase2-baseline` → `9c60a48` is kept. `data/` is ignored by Git.
+
+## Addendum: Phase 3 gaps closed (2026-12-03, later the same day)
+At your request ("fix gaps in phase 3"), the five gaps listed after the first handoff were worked through.
+
+| Gap | What changed | State |
+| --- | --- | --- |
+| Shell commands not scope-checked | **Before a command runs:** files it plainly writes (redirect targets, and the arguments of `rm`, `mv`, `cp`, `ln`, `touch`, `tee`, `truncate`, `sed -i`, `perl -i`, following any `cd`) are held to the same rule as an edit, and an out-of-scope one is blocked with a scope-change request. **After it runs:** the working tree and the current commit are compared with their state just before, and any out-of-scope or protected file that changed is recorded as "Changed by a command · found afterwards", raised as a scope decision, and reported to the session | Fixed as far as a hook can: the second step detects, it does not prevent or undo |
+| Only headless sessions exercised | An interactive session was driven through a simulated terminal | Confirmed: blocked after the trust dialog is accepted |
+| Hooks in both settings files untested | Real session in a repository with its own hook in `settings.json` | Confirmed: both hooks ran |
+| Agent files written once | The panel reports when installed agent files are out of date and offers "Update installed files" (a full uninstall and reinstall; hook records and the failure-classification baseline carry over) | Fixed |
+| Declined or cut-off replies: stand-in only, no fallback | A failed model run offers "Try once with the other model" as one explicit paid click; the analysis script has a `--cutoff` mode | Partly: nothing is retried automatically by design; the real-API check is ready but not run |
+
+Not treated as in or out of scope by the shell check: paths outside the repository (a log in `/tmp`) and paths Git ignores (build output). Protected paths (`.claude/`, `.git/`, excluded items) stay protected even when Git ignores them.
+
+### Defects found while doing this
+1. **Folder-only ignore rules.** A rule such as `dist/` did not match a path that does not exist yet, so `rm -rf dist` was treated as out of scope. Found by a new unit test. My first fix was wrong (Git refuses `--quiet` with two paths); the second, made after reproducing it by hand, works.
+2. **Protected path skipped when Git ignores it.** After Claude Code added `.claude/settings.local.json` to the global ignore list, a shell redirect into that file was no longer blocked. Found by an existing-style unit test failing on re-run. Ignored now excuses only the scope rule.
+3. **Detection message delivered twice** in a real session. It is now sent through one channel per event.
+
+### Verification for the addendum
+| Run | What | Exit | Result |
+| --- | --- | --- | --- |
+| 49 | Phase 3 unit tests | 1 | 18 passed, 1 failed: defect 1 |
+| 50 | Phase 3 unit tests | 1 | Same failure: my first fix was wrong |
+| 51 | Phase 3 unit tests | 0 | 19 passed |
+| 52 | Full browser suite | 0 | 71 passed, 33 skipped by design |
+| 53 | All unit tests | 1 | 60 passed, 1 failed: defect 2 |
+| 55, 56 | All unit tests | 1 | Same failure. **Both runs tested unchanged code:** two attempts to write the fix had failed without my checking before running. The note recorded on run 56 says the fix was in place; that note is wrong, and run 57's note corrects it |
+| 54 | Restart check | 0 | Passed |
+| 57 | All unit tests | 0 | 61 passed: 19 Phase 1, 17 Phase 2, 6 layout, 19 Phase 3 |
+| 58 | Full browser suite, final | 0 | 71 passed, 33 skipped by design |
+
+Typecheck is clean. The browser test for enforcement now also covers the out-of-date notice and "Update installed files"; no test was removed or weakened, and two text expectations were updated to the new wording ("are allowed only in").
+
+Real sessions for this addendum (details in `evidence/phase3-live-session.json`, under `gapChecks`): four headless sessions on Haiku costing about $0.02 in total as reported by Claude Code, and two interactive sessions whose cost is not reported. All in a throwaway repository, uninstalled afterwards with the repository's own `.claude/settings.json` left as committed.
+
+### Other changes
+- Database migration 4 (one more kind of hook record). Tried on scratch copies of your live database from versions 2 and 3: both reached version 4 with the four projects listed and the integrity check ok. The live database is untouched.
+- `scripts/real-analysis-check.ts` accepts `--cutoff` and an optional output path.
+- New file `HANDOFF_FOR_PHASE4.md`.

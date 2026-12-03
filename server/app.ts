@@ -16,7 +16,7 @@ import { anthropicClient, type LlmClient } from './llm.ts';
 import { openDb, type DB } from './db.ts';
 import { enforcementFor, postToolUse, preToolUse, reclassify, recordRetryReason } from './hooks.ts';
 import { HttpError } from './http.ts';
-import { install, planInstall, uninstall } from './install.ts';
+import { install, planInstall, refresh, uninstall } from './install.ts';
 import { assignmentMarkdown, handoffMarkdown } from './render.ts';
 import * as store from './store.ts';
 
@@ -135,6 +135,7 @@ const routes: Route[] = [
   ['GET', new RegExp(`^/api/assignments/${ID}/install-plan$`), ({ db, params, baseUrl }) => planInstall(db, params[0], baseUrl)],
   ['POST', new RegExp(`^/api/assignments/${ID}/install$`), ({ db, params, baseUrl }) => install(db, params[0], baseUrl)],
   ['POST', new RegExp(`^/api/installs/${ID}/uninstall$`), ({ db, params }) => uninstall(db, params[0])],
+  ['POST', new RegExp(`^/api/installs/${ID}/refresh$`), ({ db, params, baseUrl }) => refresh(db, params[0], baseUrl)],
   ['GET', new RegExp(`^/api/assignments/${ID}/enforcement$`), ({ db, params }) => enforcementFor(db, params[0])],
   ['POST', new RegExp(`^/api/assignments/${ID}/retry-reasons$`), ({ db, params, body }) => recordRetryReason(db, params[0], RetryReasonInput.parse(body))],
   ['POST', new RegExp(`^/api/test-runs/${ID}/classify$`), ({ db, params, body }) => reclassify(db, params[0], ClassificationInput.parse(body).classification)],

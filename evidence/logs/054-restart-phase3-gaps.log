@@ -1,0 +1,4 @@
+process 1 (pid 57154): registered project 0ac57797-5062-4621-98ec-0b50d0e96510
+process 1: stopped
+process 2 (pid 57209): projects=1 sameId=true constitutionRules=17
+PASS: data persisted across a process restart

@@ -3,6 +3,11 @@
 // database and a temporary sample repository. Nothing is retried.
 //
 //   npx tsx scripts/real-analysis-check.ts --confirm-spend
+//   npx tsx scripts/real-analysis-check.ts --cutoff --confirm-spend
+//
+// --cutoff is a separate check of the failure path: one Sonnet 5.5 call with a long request and a
+// $0.02 cap, which leaves room for only a short reply. The expected outcome is a recorded failure
+// ("cut off" or "not sent"), with nothing merged and no retry. It can cost at most $0.02.
 //
 // Needs ANTHROPIC_API_KEY in the environment. The key is read by the Anthropic SDK only; this
 // script never prints it or writes it anywhere. Results go to evidence/real-model-analysis.json.
@@ -14,17 +19,19 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../server/app.ts';
 
-const CAP_USD = 1; // the app's default cap, applied to each call separately
-const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5'] as const;
-const PROMPT = 'Add a CSV export button to the reports page in src/reports.tsx. It should call `buildReport` for the data.\nDo not change the PDF export. Run the tests afterwards.';
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'evidence', 'real-model-analysis.json');
+const CUTOFF = process.argv.includes('--cutoff');
+const CAP_USD = CUTOFF ? 0.02 : 1; // 1 is the app's default cap, applied to each call separately
+const MODELS = CUTOFF ? (['claude-sonnet-5-5'] as const) : (['claude-haiku-5-5', 'claude-sonnet-5-5'] as const);
+const LONG = `Rework the reports page in src/reports.tsx. Every numbered item below is a separate requirement with its own acceptance criterion and test.\n${Array.from({ length: 40 }, (_, i) => `${i + 1}. Add export format number ${i + 1}, with its own button, validation rule, error message and regression test.`).join('\n')}`;
+const PROMPT = CUTOFF ? LONG : 'Add a CSV export button to the reports page in src/reports.tsx. It should call `buildReport` for the data.\nDo not change the PDF export. Run the tests afterwards.';
+const OUT = process.env.MC_CHECK_OUT ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'evidence', CUTOFF ? 'real-model-cutoff.json' : 'real-model-analysis.json');
 
 if (!process.env.ANTHROPIC_API_KEY) {
   console.error('ANTHROPIC_API_KEY is not set in this shell. Nothing was sent.');
   process.exit(2);
 }
 if (!process.argv.includes('--confirm-spend')) {
-  console.error(`This makes two paid API calls (${MODELS.join(', then ')}), each capped at $${CAP_USD.toFixed(2)}; the expected total is a few cents.\nRe-run with --confirm-spend to proceed. Nothing was sent.`);
+  console.error(`This makes ${MODELS.length} paid API call${MODELS.length > 1 ? 's' : ''} (${MODELS.join(', then ')}), each capped at $${CAP_USD.toFixed(2)}.\nRe-run with --confirm-spend to proceed. Nothing was sent.`);
   process.exit(2);
 }
 
@@ -73,6 +80,7 @@ try {
       itemsPerSection: Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, (v as unknown[]).length])),
       everyItemTaggedMissionControl: Object.values(sections).flat().every((i: any) => i.source === 'mission-control'),
       suggestions: res.json?.assignment?.structure.suggestions.length ?? 0,
+      analysesRecorded: (await api('GET', `/api/assignments/${a.id}/analyses`)).json.length, // 1 means the outcome was stored once and not retried
     });
     console.log(`${model}: ${analysis?.status ?? `HTTP ${res.status}`}${analysis?.costUsd != null ? `, $${analysis.costUsd.toFixed(4)}` : ''}${analysis?.error ? `, ${analysis.error}` : ''}`);
   }
@@ -84,8 +92,9 @@ try {
 
 const total = (runs as any[]).reduce((sum, r) => sum + (r.computedCostUsd ?? 0), 0);
 writeFileSync(OUT, JSON.stringify({
+  mode: CUTOFF ? 'cutoff: a deliberately small cap, expecting a recorded failure' : 'standard',
   note: 'Real model analysis through the app\'s own server code, against a throwaway database and sample repository. Usage figures are what the API reported; cost is usage multiplied by the list prices in shared/schemas.ts. Each call was made once and not retried. The sample prompt is fixed in scripts/real-analysis-check.ts.',
   ranAt: new Date().toISOString(), node: process.version, platform: `${process.platform} ${process.arch}`,
   runs, totalComputedCostUsd: total,
 }, null, 2) + '\n');
-console.log(`Total computed cost: $${total.toFixed(4)}. Results written to evidence/real-model-analysis.json`);
+console.log(`Total computed cost: $${total.toFixed(4)}. Results written to ${OUT}`);

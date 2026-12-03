@@ -1,0 +1,17 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ✓ tests/unit/topology.test.ts (6 tests) 14ms
+ ✓ tests/unit/api.test.ts (19 tests) 470ms
+ ✓ tests/unit/phase2.test.ts (17 tests) 902ms
+ ✓ tests/unit/phase3.test.ts (19 tests) 3866ms
+   ✓ installed hooks > limits what a supervisor may run, and blocks destructive Git for everyone  367ms
+   ✓ installed hooks > records test runs, classifies failures, and enforces the retry limit until a reason is recorded  1201ms
+   ✓ installed hooks > holds shell commands that write files to the same scope as edits  460ms
+   ✓ installed hooks > detects a file a shell command changed out of scope, after the fact, and tells the session  564ms
+
+ Test Files  4 passed (4)
+      Tests  61 passed (61)
+   Start at  13:49:58
+   Duration  5.09s (transform 420ms, setup 0ms, collect 2.06s, tests 5.25s, environment 1ms, prepare 575ms)
+

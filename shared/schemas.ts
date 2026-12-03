@@ -397,7 +397,7 @@ export interface BlockedAction {
   tool: string;
   target: string; // file path or command, as the hook reported it
   agent: string | null; // subagent type the hook reported; null for the main session
-  kind: 'scope' | 'protected' | 'command' | 'retry';
+  kind: 'scope' | 'protected' | 'command' | 'retry' | 'detected'; // detected = a shell command had already changed the file when the hook saw it
   reason: string;
   scopeRequestId: string | null;
 }
@@ -424,6 +424,7 @@ export const ClassificationInput = z.object({ classification: z.enum(FAILURE_CLA
 
 export interface Enforcement {
   install: Install | null; // this mission's active install
+  stale: boolean; // the team or an agent definition has changed since the agent files were written
   blocked: BlockedAction[];
   testRuns: TestRun[];
   retryLimit: number;

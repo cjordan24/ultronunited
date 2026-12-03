@@ -327,7 +327,7 @@ test('enforcement: preview, install, a blocked edit becomes a scope decision, te
   const panel = page.getByRole('region', { name: 'Enforcement' });
   await expect(panel).toContainText('Not installed');
   await expect(panel.getByRole('list', { name: 'Files an install would write' }).getByRole('listitem')).toHaveText([/regression-controller\.md.*new file/, /ui-ux-director\.md.*new file/, /frontend-implementer-.*new file/, /mission-control\.sh.*new file/, /settings\.local\.json.*new file/]);
-  await expect(panel).toContainText('Edits are allowed only in: src/reports.tsx');
+  await expect(panel).toContainText('are allowed only in: src/reports.tsx');
   expect(existsSync(join(repo, '.claude'))).toBe(false); // looking at the plan writes nothing
 
   await panel.getByRole('button', { name: 'Install into this project' }).click();
@@ -348,7 +348,7 @@ test('enforcement: preview, install, a blocked edit becomes a scope decision, te
   const scope = page.getByRole('region', { name: 'Scope decisions' });
   await expect(scope).toContainText('Blocked by a hook · awaiting decision');
   await scope.getByRole('button', { name: 'Approve request: src/billing.ts' }).click();
-  await expect(panel).toContainText('Edits are allowed only in: src/reports.tsx src/billing.ts');
+  await expect(panel).toContainText('are allowed only in: src/reports.tsx src/billing.ts');
   expect(await (await hook('pre', { tool_name: 'Edit', tool_input: { file_path: join(repo, 'src/billing.ts') } })).json()).toEqual({});
 
   const runs = panel.getByRole('list', { name: 'Recorded test runs' });
@@ -371,7 +371,18 @@ test('enforcement: preview, install, a blocked edit becomes a scope decision, te
   await expect(records.getByRole('list', { name: 'Recorded test runs' }).getByRole('listitem')).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Planning status' })).not.toContainText(/running|passed|failed|deployed|exported/i);
 
+  // Editing an agent on the team makes the installed copy out of date; one click rewrites it.
+  await page.request.patch('/api/agents/regression-controller', { data: { purpose: 'Prove the change works, and say so plainly.' } });
   await page.goto(`/#/mission/${mission.id}`);
+  await expect(panel).toContainText('installed agent files are out of date');
+  await panel.getByRole('button', { name: 'Update installed files' }).click();
+  await expect(panel).not.toContainText('out of date');
+  expect(readFileSync(join(repo, '.claude/agents/regression-controller.md'), 'utf8')).toContain('and say so plainly');
+  await page.request.post('/api/agents/regression-controller/reset');
+  await expect(panel.getByRole('list', { name: 'Recorded test runs' }).getByRole('listitem')).toHaveCount(2); // records carry over
+  await page.reload();
+  await panel.getByRole('button', { name: 'Update installed files' }).click(); // back to the built-in definition
+  await expect(panel).not.toContainText('out of date');
   await panel.getByRole('button', { name: 'Uninstall enforcement' }).click();
   await expect(panel.getByRole('list', { name: 'Uninstall result' }).getByRole('listitem')).toHaveText(Array(5).fill(/: Removed\.$/));
   await expect(panel).toContainText('Not installed');

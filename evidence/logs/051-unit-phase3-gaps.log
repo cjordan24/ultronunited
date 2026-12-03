@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ✓ tests/unit/phase3.test.ts (19 tests) 3961ms
+   ✓ installed hooks > limits what a supervisor may run, and blocks destructive Git for everyone  371ms
+   ✓ installed hooks > records test runs, classifies failures, and enforces the retry limit until a reason is recorded  1209ms
+   ✓ installed hooks > holds shell commands that write files to the same scope as edits  539ms
+   ✓ installed hooks > detects a file a shell command changed out of scope, after the fact, and tells the session  561ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  13:39:32
+   Duration  5.03s (transform 214ms, setup 0ms, collect 509ms, tests 3.96s, environment 0ms, prepare 115ms)
+

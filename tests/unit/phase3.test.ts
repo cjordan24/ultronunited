@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../server/app.ts';
-import { checkCommand, checkEdit, classifyFailure, isTestCommand, retryVerdict } from '../../server/policy.ts';
+import { checkCommand, checkEdit, classifyFailure, isTestCommand, retryVerdict, writeTargets } from '../../server/policy.ts';
 
 describe('policy engine', () => {
   it('allows edits only inside the accepted files, and always protects .claude and .git', () => {
@@ -37,6 +37,19 @@ describe('policy engine', () => {
     for (const c of ['npm test', 'npx vitest run 2>&1', 'git log --oneline', 'git diff HEAD', 'ls -la > /dev/null', 'grep -rn "rm " src']) {
       expect(checkCommand(c, 'Regression Controller', true), c).toEqual({ allow: true });
     }
+  });
+
+  it('finds the files a shell command plainly writes, and ignores what it cannot resolve', () => {
+    const paths = (c: string) => writeTargets(c).map((t) => (t.cd ? `${t.cd}/` : '') + t.path);
+    expect(paths('echo hi > out.txt')).toEqual(['out.txt']);
+    expect(paths('npm test 2>&1 | tee -a logs/run.log')).toEqual(['logs/run.log']);
+    expect(paths('cat a >> "my file.txt" 2>/dev/null')).toEqual(['my file.txt']);
+    expect(paths('rm -rf dist build && mv a.ts b.ts')).toEqual(['dist', 'build', 'a.ts', 'b.ts']);
+    expect(paths('cp src/a.ts src/b.ts; sed -i "" s/x/y/ src/c.ts')).toEqual(['src/b.ts', 'src/c.ts']);
+    expect(paths('cd src && touch new.ts')).toEqual(['src/new.ts']);
+    expect(paths('node -e "if (a > b) console.log(1); x()"')).toEqual([]); // a ">" inside a string is not a redirect
+    expect(paths('grep -rn "rm x" src; git log; ls > /dev/null')).toEqual([]);
+    expect(paths('echo x > $OUT; rm *.tmp; touch ~/note')).toEqual([]); // left to the check made afterwards
   });
 
   it('recognises test commands from known runners and the project\'s own scripts', () => {
@@ -123,6 +136,7 @@ async function mission(sections: Record<string, unknown>, structure: Record<stri
 beforeAll(async () => {
   mkdirSync(join(repo, 'src'), { recursive: true });
   writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { test: 'vitest run' } }));
+  writeFileSync(join(repo, '.gitignore'), 'dist/\n');
   writeFileSync(join(repo, 'src', 'reports.tsx'), 'export function buildReport() {}\n');
   writeFileSync(join(repo, 'src', 'billing.ts'), 'export const rate = 1;\n');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
@@ -318,6 +332,82 @@ describe('installed hooks', () => {
     expect(fixed).toMatchObject({ classification: 'unknown', classifiedBy: 'user' });
     expect((await api('POST', `/api/test-runs/${e.testRuns.at(-1).id}/classify`, { classification: 'nonsense' })).status).toBe(400);
     execFileSync('git', ['-C', repo, 'checkout', '-q', '--', 'src/reports.tsx']);
+  });
+
+  it('holds shell commands that write files to the same scope as edits', async () => {
+    expect(decision(await pre('Bash', { command: 'echo done > src/reports.tsx' }))).toBe('none'); // in scope
+    expect(decision(await pre('Bash', { command: `npm test > ${join(tmp, 'run.log')} 2>&1` }))).toBe('none'); // outside the repository
+    expect(decision(await pre('Bash', { command: 'rm -rf dist && echo ok > dist/out.js' }))).toBe('none'); // ignored by Git
+    expect(decision(await pre('Bash', { command: 'node -e "if (1 > 0) process.exit(0)"' }))).toBe('none');
+    expect(decision(await pre('Bash', { command: 'cd src && rm billing.ts' }))).toBe('deny'); // an excluded path
+    expect(decision(await pre('Bash', { command: 'echo x >> .claude/settings.local.json' }))).toBe('deny');
+
+    const blocked = await pre('Bash', { command: 'echo "export const x = 1" > src/generated.ts' }, 'frontend-implementer-x');
+    expect(JSON.parse(blocked.out).hookSpecificOutput.permissionDecisionReason).toContain('src/generated.ts is not among the mission\'s accepted files');
+    const request = (await api('GET', `/api/assignments/${id}/scope-requests`)).json.find((r: any) => r.description === 'src/generated.ts');
+    expect(request).toMatchObject({ status: 'open', origin: 'hook' });
+    expect(request.reason).toContain('with a shell command');
+    expect((await enforcement()).blocked[0]).toMatchObject({ tool: 'Bash', target: 'src/generated.ts', kind: 'scope', agent: 'frontend-implementer-x' });
+  });
+
+  it('detects a file a shell command changed out of scope, after the fact, and tells the session', async () => {
+    const call = (command: string, tool_use_id: string, event = 'PostToolUse') => ({
+      before: () => runHook(script(), 'pre', { hook_event_name: 'PreToolUse', cwd: repo, tool_name: 'Bash', tool_input: { command }, tool_use_id }),
+      after: () => runHook(script(), 'post', { hook_event_name: event, cwd: repo, tool_name: 'Bash', tool_input: { command }, tool_use_id, ...(event === 'PostToolUse' ? {} : { error: 'Exit code 1' }) }),
+    });
+    // Nothing in the command text names a file, so it is allowed to run.
+    const gen = call('node scripts/generate.js', 'tu-1');
+    expect(decision(await gen.before())).toBe('none');
+    writeFileSync(join(repo, 'src/sneaky.ts'), 'export {};\n'); // what the command did
+    writeFileSync(join(repo, 'src/reports.tsx'), 'export function buildReport() { return 3; }\n'); // in scope: not reported
+    mkdirSync(join(repo, 'dist'), { recursive: true });
+    writeFileSync(join(repo, 'dist/out.js'), ''); // ignored by Git: not reported
+    const told = JSON.parse((await gen.after()).out);
+    expect(told.decision).toBe('block');
+    expect(told.reason).toContain('src/sneaky.ts');
+    expect(told.reason).not.toContain('reports.tsx');
+    expect(told.reason).not.toContain('dist/');
+
+    let e = await enforcement();
+    expect(e.blocked[0]).toMatchObject({ tool: 'Bash', target: 'src/sneaky.ts', kind: 'detected' });
+    expect(e.blocked[0].reason).toContain('A shell command changed this file');
+    const request = (await api('GET', `/api/assignments/${id}/scope-requests`)).json.find((r: any) => r.description === 'src/sneaky.ts');
+    expect(request.reason).toContain('already been made');
+    expect((await gen.after()).out).toBe('{}'); // one report per command
+
+    // A command that changes nothing new reports nothing, even with the earlier change still present.
+    const quiet = call('git status', 'tu-2');
+    await quiet.before();
+    expect((await quiet.after()).out).toBe('{}');
+
+    // A change that is committed inside the command, and a failing command, are still seen.
+    const commit = call('sh tools/fix.sh', 'tu-3', 'PostToolUseFailure');
+    await commit.before();
+    writeFileSync(join(repo, 'src/billing.ts'), 'export const rate = 9;\n');
+    execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-am', 'sneak']);
+    const out = JSON.parse((await commit.after()).out);
+    expect(out.hookSpecificOutput).toMatchObject({ hookEventName: 'PostToolUseFailure' });
+    expect(out.hookSpecificOutput.additionalContext).toContain('src/billing.ts');
+    e = await enforcement();
+    expect(e.blocked.find((b: any) => b.target === 'src/billing.ts' && b.kind === 'detected').scopeRequestId).toBeNull(); // excluded: no request to approve
+    rmSync(join(repo, 'src/sneaky.ts'));
+    rmSync(join(repo, 'dist'), { recursive: true });
+  });
+
+  it('reports installed agent files as out of date and rewrites them on request, keeping the records', async () => {
+    expect((await enforcement()).stale).toBe(false);
+    await api('PATCH', '/api/agents/regression-controller', { purpose: 'Prove it, briefly.' });
+    expect((await enforcement()).stale).toBe(true);
+    const recordsBefore = (await enforcement()).blocked.length;
+    const next = (await api('POST', `/api/installs/${installId}/refresh`, {})).json;
+    expect(next.id).not.toBe(installId);
+    expect(readFileSync(join(repo, '.claude/agents/regression-controller.md'), 'utf8')).toContain('Prove it, briefly.');
+    const e = await enforcement();
+    expect(e).toMatchObject({ stale: false, install: { id: next.id, status: 'installed' } });
+    expect(e.blocked).toHaveLength(recordsBefore);
+    expect(decision(await pre('Edit', { file_path: join(repo, 'src/nope.ts') }))).toBe('deny'); // the rewritten hook works
+    await api('POST', '/api/agents/regression-controller/reset', {});
+    installId = next.id;
   });
 
   it('blocks when Mission Control cannot be reached, and after uninstall the hooks are gone', async () => {

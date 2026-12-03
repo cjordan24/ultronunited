@@ -7,7 +7,7 @@ import { api, get } from '../api.ts';
 import { ErrorNote, useData, when } from '../ui.tsx';
 
 const CLASS_LABEL: Record<FailureClass, string> = { 'this-change': 'Caused by this change', 'pre-existing': 'Pre-existing', environment: 'Environment', flaky: 'Flaky', unknown: 'Unknown' };
-const KIND_LABEL: Record<BlockedAction['kind'], string> = { scope: 'Out of scope', protected: 'Protected path', command: 'Command not allowed', retry: 'Retry limit' };
+const KIND_LABEL: Record<BlockedAction['kind'], string> = { scope: 'Out of scope', protected: 'Protected path', command: 'Command not allowed', retry: 'Retry limit', detected: 'Changed by a command · found afterwards' };
 
 export function BlockedList({ blocked }: { blocked: BlockedAction[] }) {
   if (blocked.length === 0) return <p className="muted">No action has been blocked.</p>;
@@ -92,12 +92,16 @@ export function EnforcementStep({ mission, onChanged }: { mission: Assignment; o
             ))}
           </ul>
           <p className="muted small">
-            Edits are allowed only in: {plan.scopeFiles.length ? plan.scopeFiles.map((f) => <span key={f} className="mono">{f} </span>) : 'no files'}.
+            Edits, and shell commands that write files, are allowed only in: {plan.scopeFiles.length ? plan.scopeFiles.map((f) => <span key={f} className="mono">{f} </span>) : 'no files'}.
             A failing test command may be retried {plan.retryLimit} time{plan.retryLimit === 1 ? '' : 's'} before a reason is needed.
           </p>
           {!install && <ul className="tight muted small" aria-label="Before you install">{plan.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
           {other && <p className="error">This project already has enforcement installed for another mission. <a href={`#/mission/${other.assignmentId}`}>Open that mission</a> to uninstall it first.</p>}
+          {install && state?.stale && (
+            <p className="error">The team or an agent definition has changed since these files were written, so the installed agent files are out of date. Scope, rules and the retry limit are always read live and are not affected.</p>
+          )}
           <div className="row">
+            {install && state?.stale && <button className="btn primary" onClick={() => act(`/installs/${install.id}/refresh`)}>Update installed files</button>}
             {install
               ? <button className="btn" onClick={() => act(`/installs/${install.id}/uninstall`, setRemoved)}>Uninstall enforcement</button>
               : <button className="btn primary" disabled={!!other} onClick={() => { setRemoved(null); act(`/assignments/${mission.id}/install`); }}>Install into this project</button>}
@@ -111,7 +115,7 @@ export function EnforcementStep({ mission, onChanged }: { mission: Assignment; o
 
       {state && (install || state.blocked.length > 0 || state.testRuns.length > 0) && (
         <>
-          <h3>Blocked by hooks · {state.blocked.length}</h3>
+          <h3>Blocked or detected by hooks · {state.blocked.length}</h3>
           <BlockedList blocked={state.blocked} />
           <h3>Test commands recorded by hooks · {state.testRuns.length}</h3>
           <TestRunList runs={state.testRuns} onChanged={reloadState} />

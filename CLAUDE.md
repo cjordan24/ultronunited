@@ -1,6 +1,6 @@
 # CodeStar Mission Control
 
-Local-first supervisor for Claude Code projects. Currently at **Phase 3** of 6: scope and regression enforcement through installed hooks, on top of the Phase 2.1 orb interface (see `HANDOFF_PHASE3.md`).
+Local-first supervisor for Claude Code projects. Currently at **Phase 3** of 6: scope and regression enforcement through installed hooks, on top of the Phase 2.1 orb interface (see `HANDOFF_PHASE3.md`). Phase 4 has not started; its brief is `HANDOFF_FOR_PHASE4.md`.
 
 ## Rules for working in this repository
 - Stay inside the current phase. Later-phase features need explicit approval.
@@ -14,6 +14,7 @@ Local-first supervisor for Claude Code projects. Currently at **Phase 3** of 6: 
 - Analysis output is always tagged `mission-control`; only the user's Accept (or an approved scope-change request) creates a `user` item.
 - Model calls go through `server/llm.ts` only: Sonnet 5.5 or Haiku 5.5, with the spending cap checked before sending. Tests use a stand-in `LlmClient`; never call the real API from tests.
 - The only code that writes into a managed repository is `server/install.ts`, only under that project's `.claude/`, only when the user presses Install, and every write is recorded so Uninstall restores the previous bytes. Keep it that way.
+- Shell commands are checked twice: named write targets before they run (`writeTargets` in `server/policy.ts`), and changed files afterwards (`detectChanges` in `server/hooks.ts`). A protected path stays protected even when Git ignores it.
 - Hooks fail closed: if the server cannot be reached, the installed script blocks the action. `server/policy.ts` is pure and deterministic; hook payloads are untrusted and file contents or command output from them are never stored.
 - Tests must never install enforcement into this repository (the browser tests register it as the "Mission Control" project). Use a throwaway repository.
 - The orb is presentation only. `src/orb/topology.ts` derives positions and links from the agent definitions (deterministic, no model call); links are labelled inferred or named, never shown as communication. The canvas shows no execution state: no pulses, progress, or status that is not a stored record.

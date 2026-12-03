@@ -56,11 +56,17 @@ printf '%s' "$out"
 `;
 }
 
-function contents(db: DB, assignmentId: string, root: string, baseUrl: string, installId: string) {
+function agentFiles(db: DB, assignmentId: string) {
   const { assignment, team } = teamFor(db, assignmentId);
   const out: { path: string; kind: InstallFile['kind']; content: string }[] = [];
   for (const p of team.permanent) out.push({ path: `.claude/agents/${p.agentId}.md`, kind: 'agent', content: agentMarkdown(store.getAgent(db, p.agentId)) });
   for (const s of team.specialists) out.push({ path: `.claude/agents/${s.id}.md`, kind: 'agent', content: specialistMarkdown(s, assignment.title) });
+  return out;
+}
+
+function contents(db: DB, assignmentId: string, root: string, baseUrl: string, installId: string) {
+  const assignment = store.getAssignment(db, assignmentId);
+  const out = agentFiles(db, assignmentId);
   out.push({ path: HOOK, kind: 'hook', content: hookScript(baseUrl, installId) });
 
   const prefix = `sh ${shellQuote(join(root, HOOK))} `;
@@ -187,6 +193,22 @@ export function uninstall(db: DB, installId: string): Install {
   }
   const files = manifest.files.map((f) => ({ ...f, outcome: outcomes[f.path] }));
   db.prepare(`UPDATE installs SET status = 'uninstalled', uninstalled_at = ?, manifest = ? WHERE id = ?`).run(new Date().toISOString(), JSON.stringify({ ...manifest, files }), installId);
-  const done = toInstall(getInstallRow(db, installId));
-  return { ...done, files: done.files.map((f) => ({ ...f, outcome: outcomes[f.path] })) };
+  return toInstall(getInstallRow(db, installId));
+}
+
+// True when the agent files an install would write now differ from the ones it wrote.
+export function isStale(db: DB, installId: string): boolean {
+  const row = getInstallRow(db, installId);
+  const wrote = (JSON.parse(row.manifest) as Manifest).files.filter((f) => f.kind === 'agent').map((f) => `${f.path}:${f.written}`).sort().join('\n');
+  return wrote !== agentFiles(db, row.assignment_id).map((f) => `${f.path}:${sha(f.content)}`).sort().join('\n');
+}
+
+// Brings the installed files up to date: a full uninstall followed by a fresh install. Hook
+// records and the repository baseline used to classify test failures carry over.
+export function refresh(db: DB, installId: string, baseUrl: string): Install {
+  const row = getInstallRow(db, installId);
+  uninstall(db, installId);
+  const next = install(db, row.assignment_id, baseUrl);
+  db.prepare('UPDATE installs SET baseline = ? WHERE id = ?').run(row.baseline, next.id);
+  return next;
 }

@@ -197,11 +197,13 @@ function AnalysisStrip({ mission, onChanged }: { mission: Assignment; onChanged:
   const chosen = model ?? info?.settings.defaultModel ?? 'claude-sonnet-5-5';
   const last = runs?.[0];
 
-  async function run(mode: 'prepass' | 'llm') {
+  const other = info?.models.find((m) => m.id !== chosen);
+
+  async function run(mode: 'prepass' | 'llm', withModel: AnalysisModelId = chosen) {
     setBusy(mode);
     setError(null);
     try {
-      await api('POST', `/assignments/${mission.id}/analyse`, mode === 'llm' ? { mode, model: chosen } : { mode });
+      await api('POST', `/assignments/${mission.id}/analyse`, mode === 'llm' ? { mode, model: withModel } : { mode });
       reload();
       onChanged();
     } catch (err) {
@@ -239,6 +241,10 @@ function AnalysisStrip({ mission, onChanged }: { mission: Assignment; onChanged:
             ? `Last run: ${last.kind === 'prepass' ? 'pre-pass' : last.model}, ${last.added} recommendation${last.added === 1 ? '' : 's'} added${last.usage ? `, ${last.usage.inputTokens.toLocaleString()} tokens in and ${last.usage.outputTokens.toLocaleString()} out reported by the API (${last.costUsd !== null ? usd(last.costUsd) : 'cost unknown'}, computed from list prices)` : ''}.`
             : `Last run failed and added nothing: ${last.error} It was not retried.`}
         </p>
+      )}
+      {/* A failed model run is never retried automatically. The other model is offered as one explicit, paid click. */}
+      {last?.status === 'failed' && last.kind === 'llm' && info?.llmConfigured && other && (
+        <button className="btn small" disabled={!!busy} onClick={() => { setModel(other.id); run('llm', other.id); }}>Try once with {other.label} instead</button>
       )}
     </section>
   );

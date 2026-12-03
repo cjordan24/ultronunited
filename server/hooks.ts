@@ -3,14 +3,15 @@
 // checked on 2026-12-03 and exercised against Claude Code 2.1.334. The payload is untrusted data:
 // only the few fields named here are read, and nothing in it is executed.
 import { randomUUID } from 'node:crypto';
-import { existsSync, realpathSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { z } from 'zod';
-import type { BlockedAction, Enforcement, FailureClass, TestRun } from '../shared/schemas.ts';
+import type { Assignment, BlockedAction, Enforcement, FailureClass, Project, TestRun } from '../shared/schemas.ts';
 import type { DB } from './db.ts';
 import { HttpError } from './http.ts';
-import { activeInstall, fingerprint, getInstallRow, retryLimitOf, scopeFilesOf } from './install.ts';
-import { checkCommand, checkEdit, classifyFailure, isTestCommand, retryVerdict, sameCommand, type Verdict } from './policy.ts';
+import { activeInstall, fingerprint, getInstallRow, isStale, retryLimitOf, scopeFilesOf } from './install.ts';
+import { checkCommand, checkEdit, classifyFailure, isTestCommand, retryVerdict, sameCommand, writeTargets, type Verdict } from './policy.ts';
 import * as store from './store.ts';
 import { fileExistsInRepo } from './scan.ts';
 
@@ -20,6 +21,7 @@ const Payload = z.object({
   tool_input: z.record(z.string(), z.unknown()).default({}),
   cwd: z.string().optional(),
   agent_type: z.string().max(200).optional(),
+  tool_use_id: z.string().max(200).optional(),
   error: z.string().optional(), // PostToolUseFailure
   is_interrupt: z.boolean().optional(),
 });
@@ -59,12 +61,63 @@ function context(db: DB, installId: string) {
   return { row, assignment, project, rules };
 }
 
+const git = (root: string, ...args: string[]) => {
+  try { return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10000, maxBuffer: 64 * 1024 * 1024 }); } catch { return ''; }
+};
+// The path is also tried as a folder, because a rule such as `dist/` only matches a folder and the path may not exist yet.
+const ignored = (root: string, file: string) => { try { execFileSync('git', ['-C', root, 'check-ignore', '--', file, `${file}/`], { stdio: 'ignore', timeout: 5000 }); return true; } catch { return false; } };
+
+// Which files differ from the last commit, each with a signature that changes when the file does.
+// Files Git ignores are not listed, so build output and dependencies are never reported.
+function workingState(root: string) {
+  const files = new Map<string, string>();
+  const entries = git(root, 'status', '--porcelain', '-z', '--untracked-files=all').split('\0');
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry.length < 4) continue;
+    const path = entry.slice(3);
+    if (entry[0] === 'R' || entry[0] === 'C') i++; // the next entry is the path it was renamed or copied from
+    let sig = 'gone';
+    try { const st = statSync(join(root, path)); sig = `${st.size}:${st.mtimeMs}`; } catch { /* deleted */ }
+    files.set(path, `${entry.slice(0, 2)}:${sig}`);
+  }
+  return { head: git(root, 'rev-parse', 'HEAD').trim(), files };
+}
+// The state seen just before each shell command, kept until the command reports back.
+const before = new Map<string, ReturnType<typeof workingState>>();
+
+const userItems = (a: Assignment, key: 'exclusions' | 'protectedFunctionality') => (a.structure.sections[key] ?? []).filter((i) => i.source === 'user').map((i) => i.text);
+// An exclusion counts as a path only when it names something that exists in the repository.
+const excludedPaths = (a: Assignment, project: Project) => [...userItems(a, 'exclusions'), ...userItems(a, 'protectedFunctionality')].filter((t) => fileExistsInRepo(project.path, t));
+
+// Records one refused or detected action. An out-of-scope file gets a scope-change request,
+// unless one is already open or the user has already declined it.
+function record(db: DB, a: Assignment, tool: string, target: string, agent: string | null, kind: BlockedAction['kind'], why: string, raise: string | null): string {
+  let note = '';
+  let scopeRequestId: string | null = null;
+  if (raise) {
+    const existing = store.listScopeRequests(db, a.id).filter((r) => r.section === 'relevantFiles' && r.description === target).at(-1);
+    if (existing?.status === 'declined') {
+      scopeRequestId = existing.id;
+      note = ' The user already declined a scope-change request for this file. Do not change it.';
+    } else {
+      scopeRequestId = (existing ?? store.createScopeRequest(db, a.id, { description: target, reason: `${raise}${agent ? ` Agent: ${agent}.` : ''}`, estimatedCost: '', section: 'relevantFiles' }, 'hook')).id;
+      note = ' A scope-change request has been raised for the user to decide in Mission Control.';
+    }
+  }
+  db.prepare('INSERT INTO blocked_actions (id, assignment_id, at, tool, target, agent, kind, reason, scope_request_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(randomUUID(), a.id, now(), tool, target, agent, kind, why, scopeRequestId);
+  store.audit(db, 'mission-control', `hook ${kind === 'detected' ? 'detected' : 'blocked'} ${tool} (${kind})`, a.id);
+  return note;
+}
+
 const deny = (reason: string) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
 
 export function preToolUse(db: DB, installId: string, body: unknown) {
   const { assignment, project, rules } = context(db, installId);
   const p = Payload.parse(body);
   const agent = p.agent_type ?? null;
+  const scopeOn = rules.has('const-approved-scope');
   let verdict: Verdict = { allow: true };
   let target = '';
 
@@ -73,49 +126,75 @@ export function preToolUse(db: DB, installId: string, body: unknown) {
     target = command.slice(0, 500);
     const supervisor = agent ? store.listAgents(db).find((a) => a.id === agent && a.readOnly) : undefined;
     verdict = checkCommand(command, supervisor?.title ?? null, rules.has('const-protect-work'));
+    // Files the command plainly writes are held to the same rule as an edit. Paths outside the
+    // repository (a log in /tmp) and paths Git ignores (build output) are not the mission's concern.
+    for (const t of verdict.allow ? writeTargets(command) : []) {
+      const file = relativeToRoot(project.path, t.cd ? resolve(p.cwd ?? project.path, t.cd) : p.cwd, t.path);
+      if (file === null) continue;
+      const v = checkEdit(file, scopeFilesOf(assignment), excludedPaths(assignment, project), scopeOn);
+      // Being ignored by Git excuses a file from the scope rule only. Protected paths stay protected:
+      // Claude Code itself adds .claude/settings.local.json to the user's global ignore list.
+      if (!v.allow && !(v.kind === 'scope' && ignored(project.path, file))) { verdict = v; target = file; break; }
+    }
     if (verdict.allow && rules.has('const-no-blind-retry') && isTestCommand(command, project.scan?.commands ?? [])) {
       const key = sameCommand(command);
       const reason = unusedReason(db, assignment.id, key);
       verdict = retryVerdict(runsOf(db, assignment.id, key).map((r) => ({ passed: !!r.passed, retryReason: r.retry_reason })), retryLimitOf(assignment), !!reason);
     }
+    if (verdict.allow) {
+      if (before.size > 500) before.clear();
+      before.set(`${installId}:${p.tool_use_id ?? command}`, workingState(project.path));
+    }
   } else if (['Edit', 'Write', 'NotebookEdit'].includes(p.tool_name)) {
     const raw = String(p.tool_input.file_path ?? p.tool_input.notebook_path ?? '');
     const file = raw ? relativeToRoot(project.path, p.cwd, raw) : null;
     target = file ?? raw.slice(0, 500);
-    const user = (key: 'exclusions' | 'protectedFunctionality') => (assignment.structure.sections[key] ?? []).filter((i) => i.source === 'user').map((i) => i.text);
-    // An exclusion counts as a path only when it names something that exists in the repository.
-    const excluded = [...user('exclusions'), ...user('protectedFunctionality')].filter((t) => fileExistsInRepo(project.path, t));
-    verdict = checkEdit(file, scopeFilesOf(assignment), excluded, rules.has('const-approved-scope'));
+    verdict = checkEdit(file, scopeFilesOf(assignment), excludedPaths(assignment, project), scopeOn);
   }
   if (verdict.allow) return {};
 
-  let reason = `Blocked by CodeStar Mission Control for the mission "${assignment.title}". ${verdict.reason}`;
-  let scopeRequestId: string | null = null;
-  if (verdict.kind === 'scope') {
-    const existing = store.listScopeRequests(db, assignment.id).filter((r) => r.section === 'relevantFiles' && r.description === target).at(-1);
-    if (existing?.status === 'declined') {
-      scopeRequestId = existing.id;
-      reason += ' The user already declined a scope-change request for this file. Do not change it.';
-    } else {
-      scopeRequestId = (existing ?? store.createScopeRequest(db, assignment.id, {
-        description: target, reason: `A session tried to ${p.tool_name === 'Write' ? 'write' : 'edit'} this file, which is not among the mission's accepted files.${agent ? ` Agent: ${agent}.` : ''}`,
-        estimatedCost: '', section: 'relevantFiles',
-      }, 'hook')).id;
-      reason += ' A scope-change request has been raised for the user to decide in Mission Control. Do not make this change another way. Continue with in-scope work, or stop and report that you are waiting.';
-    }
+  const verb = p.tool_name === 'Bash' ? 'change this file with a shell command' : p.tool_name === 'Write' ? 'write this file' : 'edit this file';
+  const note = record(db, assignment, p.tool_name, target, agent, verdict.kind, verdict.reason,
+    verdict.kind === 'scope' ? `A session tried to ${verb}, which is not among the mission's accepted files.` : null);
+  return deny(`Blocked by CodeStar Mission Control for the mission "${assignment.title}". ${verdict.reason}${note}${verdict.kind === 'scope' && !note.includes('declined') ? ' Do not make this change another way. Continue with in-scope work, or stop and report that you are waiting.' : ''}`);
+}
+
+// After a shell command: anything it changed that an edit would not have been allowed to change.
+// This cannot undo the change. It records it, raises the scope decision, and tells the session.
+function detectChanges(db: DB, installId: string, a: Assignment, project: Project, p: z.infer<typeof Payload>, scopeOn: boolean): string[] {
+  const key = `${installId}:${p.tool_use_id ?? String(p.tool_input.command ?? '')}`;
+  const was = before.get(key);
+  if (!was) return [];
+  before.delete(key);
+  const is = workingState(project.path);
+  const changed = new Set<string>();
+  for (const [path, sig] of is.files) if (was.files.get(path) !== sig) changed.add(path);
+  if (was.head && is.head && was.head !== is.head) for (const path of git(project.path, 'diff', '--name-only', was.head, is.head).split('\n')) if (path) changed.add(path);
+  const found: string[] = [];
+  for (const file of changed) {
+    if (file === '.claude/settings.local.json') continue; // Claude Code itself saves permission choices here
+    const v = checkEdit(file, scopeFilesOf(a), excludedPaths(a, project), scopeOn);
+    if (v.allow) continue;
+    record(db, a, 'Bash', file, p.agent_type ?? null, 'detected', `A shell command changed this file. ${v.reason}`,
+      v.kind === 'scope' ? 'A shell command in a session changed this file, which is not among the mission\'s accepted files. The change has already been made.' : null);
+    found.push(file);
   }
-  db.prepare('INSERT INTO blocked_actions (id, assignment_id, at, tool, target, agent, kind, reason, scope_request_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(randomUUID(), assignment.id, now(), p.tool_name, target, agent, verdict.kind, verdict.reason, scopeRequestId);
-  store.audit(db, 'mission-control', `hook blocked ${p.tool_name} (${verdict.kind})`, assignment.id);
-  return deny(reason);
+  return found;
 }
 
 // Called for PostToolUse (the command succeeded) and PostToolUseFailure (it did not).
 export function postToolUse(db: DB, installId: string, body: unknown) {
-  const { row, assignment, project } = context(db, installId);
+  const { row, assignment, project, rules } = context(db, installId);
   const p = Payload.parse(body);
   const command = String(p.tool_input.command ?? '');
-  if (p.tool_name !== 'Bash' || !isTestCommand(command, project.scan?.commands ?? [])) return {};
+  if (p.tool_name !== 'Bash') return {};
+  const found = detectChanges(db, installId, assignment, project, p, rules.has('const-approved-scope'));
+  const reply = found.length === 0 ? {} : (() => {
+    const reason = `CodeStar Mission Control: that command changed ${found.length === 1 ? 'a file' : 'files'} outside what the mission "${assignment.title}" allows: ${found.slice(0, 20).join(', ')}. This has been recorded for the user. Do not change ${found.length === 1 ? 'it' : 'them'} further and do not try to hide or undo this without the user's decision. Report it.`;
+    // One channel per event, so the session is told once: a successful command takes `decision`, a failed one takes added context.
+    return p.hook_event_name === 'PostToolUseFailure' ? { hookSpecificOutput: { hookEventName: 'PostToolUseFailure', additionalContext: reason } } : { decision: 'block', reason };
+  })();
+  if (!isTestCommand(command, project.scan?.commands ?? [])) return reply;
   const key = sameCommand(command);
   const failed = p.hook_event_name === 'PostToolUseFailure';
   const exit = failed ? /^Exit code (\d+)/.exec(p.error ?? '') : null;
@@ -134,7 +213,7 @@ export function postToolUse(db: DB, installId: string, body: unknown) {
     db.prepare(`UPDATE test_runs SET classification = 'flaky', classification_basis = 'The same command later passed with the repository in exactly this state.'
                 WHERE assignment_id = ? AND command = ? AND fingerprint = ? AND passed = 0 AND classified_by = 'mission-control'`).run(assignment.id, key.slice(0, 500), state);
   }
-  return {};
+  return reply;
 }
 
 export function enforcementFor(db: DB, assignmentId: string): Enforcement {
@@ -142,6 +221,7 @@ export function enforcementFor(db: DB, assignmentId: string): Enforcement {
   const active = a.projectId ? activeInstall(db, a.projectId) : null;
   return {
     install: active?.assignmentId === assignmentId ? active : null,
+    stale: active?.assignmentId === assignmentId ? isStale(db, active.id) : false,
     blocked: (db.prepare('SELECT * FROM blocked_actions WHERE assignment_id = ? ORDER BY at DESC, rowid DESC LIMIT 200').all(assignmentId) as Row[]).map(toBlocked),
     testRuns: runsOf(db, assignmentId).map(toRun),
     retryLimit: retryLimitOf(a),
