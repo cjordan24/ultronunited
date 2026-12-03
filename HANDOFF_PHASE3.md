@@ -1,7 +1,7 @@
 # Handoff: Phase 3 (Scope and Regression Enforcement)
 
 - Date: 2026-12-03
-- Repository: https://github.com/cjordan24/ultronunited (branch `main`), checked out at `~/Desktop/ultron united/ultronunited`. Not deployed. **Not pushed.**
+- Repository: https://github.com/cjordan24/ultronunited (branch `main`), checked out at `~/Desktop/ultron united/ultronunited`. Not deployed. Pushed later the same day at your request.
 - Environment: macOS (Darwin 24.6, x86_64), Node 22.12.0 at `~/.local/node/bin`, Claude Code 2.1.334. No `ANTHROPIC_API_KEY` on this machine.
 - Instruction received: "Proceed with all" for the four open items of the Phase 2.1 handoff (commit, real model analysis, loading an agent file in Claude Code, Phase 3).
 
@@ -12,8 +12,17 @@
 - `4204bfd` Phase 2.1 plus the red, black and gold glass theme.
 - Phase 3 is committed on top (see "Final git status"). Nothing has been pushed; pushing was not among the four items.
 
-### 2. Real model analysis: not run
-- No API key is configured. Asked how to proceed, you chose "Skip it for now". This validation is still pending, unchanged from the earlier handoffs.
+### 2. Real model analysis: done (added later the same day)
+- First skipped for lack of a key, then run on your other Mac with `scripts/real-analysis-check.ts` (commit `8aa80d6`), where the key was set locally. Results are in `evidence/real-model-analysis.json` (commit `3be5f22`). The key was never in this repository, and the results file contains none.
+
+| Model | Status | Tokens in / out (API-reported) | Computed cost | Estimate shown beforehand | Recommendations added |
+| --- | --- | --- | --- | --- | --- |
+| Haiku 5.5 | ok | 2,353 / 1,141 | $0.0008 | $0.0009 to $0.0031 | 42 |
+| Sonnet 5.5 | ok | 2,353 / 1,065 | $0.0154 | $0.0173 to $0.0623 | 39 |
+
+- Total $0.016. Each call was made once, under the $1 cap, and the API reported the model that was requested. Every item came back tagged as a Mission Control recommendation; none was accepted automatically.
+- **Finding: the estimate undercounts input.** It assumed 1,133 input tokens; the API counted 2,353, about twice as many. The estimate divides the prompt's characters by 3.5 and does not include the output schema sent with the request. Both costs still came in just under the low estimate because the replies were shorter than the 1,500 output tokens it assumes. The cap is unaffected: it uses the API's own token count before sending. The estimate has not been changed.
+- One sample prompt, one run per model: this shows the path works, not how it behaves on large or unusual prompts. Declined and cut-off replies have still only been exercised with a stand-in.
 
 ### 3. Exported agent files loaded in Claude Code: done
 - All nine permanent agent files and one specialist file were exported from a throwaway Mission Control database into `.claude/agents/` of a scratch repository, and a real `claude -p` session was started there.
@@ -102,7 +111,7 @@ Run 48 followed a one-line styling change (selectors inside lists no longer stre
 Also confirmed in a real session: a hook call from a subagent carries its agent name, and the Regression Controller's attempt to run `cp package.json probe.json` was blocked and the file was not created.
 
 ### Real sessions run, and their cost
-Three `claude -p` sessions on the Haiku model, in throwaway repositories under the session scratch folder: $0.028 (agent load), $0.024 and $0.016 (enforcement). About $0.07 in total, as reported by Claude Code. These used the Claude Code login on this machine, not an API key. Mission Control's own API spend remains $0.
+Three `claude -p` sessions on the Haiku model, in throwaway repositories under the session scratch folder: $0.028 (agent load), $0.024 and $0.016 (enforcement). About $0.07 in total, as reported by Claude Code. These used the Claude Code login on this machine, not an API key. Mission Control's own API spend was $0 at this point; the later real analysis cost $0.016 (item 2).
 
 ### Changes to existing tests, and why
 1. `flow.spec.ts`, "Mission Monitor shows no fabricated activity": the ledger now has three implemented items (planning status, recorded test executions, scope-violation detection) and three planned, each checked by name. It also requires the Hook records panel to say that no hook has reported anything.
@@ -130,8 +139,8 @@ No test was deleted, skipped or weakened.
 - Carried over unchanged: no fallback when a model reply is declined or cut off; template matching is by keywords; the audit log has no retention limit; exports are not recorded.
 
 ## Outstanding
-- **Real model analysis** (one Haiku 5.5 and one Sonnet 5.5 run under the $1 cap): pending until a key is set and you ask for it.
-- **Push to GitHub:** not done; needs your go-ahead.
+- **Real model analysis:** done, see item 2. Open follow-up: decide whether to correct the cost estimate so it includes the output schema.
+- **Push to GitHub:** done at your request; Phases 2, 2.1 and 3, the script and the results are on `origin/main`.
 - **Deployment:** not requested.
 - **Phase 4** (Historian and Visual Documentation): not started; needs approval and its own roadmap.
 
@@ -158,4 +167,4 @@ No new dependency.
 - The migration was tried on a scratch copy of the live database: it moved from schema version 2 to 3, the four registered projects were still listed, and SQLite's integrity check reported ok.
 
 ## Final git status
-Branch `main`, three local commits ahead of `origin/main` (`a4faa57`): Phase 2 (`8e9ba35`), Phase 2.1 (`4204bfd`) and Phase 3 (the commit containing this file). Working tree clean after the commit. Nothing pushed. Local ref `refs/checkpoints/phase2-baseline` → `9c60a48` is kept. `data/` is ignored by Git.
+Branch `main`, three local commits ahead of `origin/main` (`a4faa57`): Phase 2 (`8e9ba35`), Phase 2.1 (`4204bfd`) and Phase 3 (the commit containing this file). Working tree clean after the commit. Later the same day these were pushed, followed by `8aa80d6` (analysis script) and `3be5f22` (analysis results). Local ref `refs/checkpoints/phase2-baseline` → `9c60a48` is kept. `data/` is ignored by Git.
