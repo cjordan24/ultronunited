@@ -3,12 +3,14 @@ import type { Project } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
 import { store } from '../state.ts';
 import { Empty, ErrorNote, Field, ModuleHeader, useData, when } from '../ui.tsx';
+import { Inventory } from './Inventory.tsx';
 
 const NOTES = [
   { key: 'activePhase', label: 'Active development phase', hint: 'For example "Phase 3: checkout rewrite".', rows: 1 },
   { key: 'architectureSummary', label: 'Architecture summary', hint: 'The few sentences an agent needs before touching this code.', rows: 4 },
   { key: 'designConventions', label: 'Design conventions', hint: 'Visual and interaction rules for user-facing work.', rows: 3 },
   { key: 'knownFailures', label: 'Known failures', hint: 'Tests or features already broken, so they are not blamed on new work.', rows: 3 },
+  { key: 'screenshotDir', label: 'Screenshot folder', hint: 'A folder inside the repository where sessions save PNG screenshots, for example "evidence/screenshots". Mission Control only reads it.', rows: 1 },
 ] as const;
 
 export function Projects() {
@@ -142,6 +144,8 @@ function ProjectDetail({ project, onChange, onRemoved }: { project: Project; onC
           }}>Remove registration</button>
         </div>
       </section>
+
+      <Inventory projectId={project.id} />
     </div>
   );
 }

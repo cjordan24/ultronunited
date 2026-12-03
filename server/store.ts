@@ -34,7 +34,7 @@ function applyPatch(db: DB, table: string, id: string, patch: Row, columns: Reco
 const toProject = (r: Row): Project => ({
   id: r.id, name: r.name, path: r.path,
   architectureSummary: r.architecture_summary, designConventions: r.design_conventions,
-  knownFailures: r.known_failures, activePhase: r.active_phase,
+  knownFailures: r.known_failures, activePhase: r.active_phase, screenshotDir: r.screenshot_dir,
   scan: r.scan ? JSON.parse(r.scan) : null,
   createdAt: r.created_at, updatedAt: r.updated_at, lastOpenedAt: r.last_opened_at,
 });
@@ -61,7 +61,7 @@ export function updateProject(db: DB, id: string, patch: z.infer<typeof ProjectP
   getProject(db, id);
   applyPatch(db, 'projects', id, patch, {
     name: 'name', architectureSummary: 'architecture_summary', designConventions: 'design_conventions',
-    knownFailures: 'known_failures', activePhase: 'active_phase',
+    knownFailures: 'known_failures', activePhase: 'active_phase', screenshotDir: 'screenshot_dir',
   });
   return getProject(db, id);
 }
@@ -202,7 +202,8 @@ export function getHandoff(db: DB, id: string): Handoff {
   return toHandoff(found(db.prepare('SELECT * FROM handoffs WHERE id = ?').get(id) as Row | undefined, 'Handoff'));
 }
 
-export function createHandoff(db: DB, input: z.infer<typeof HandoffInput>): Handoff {
+// `evidence` is what stored hook records say about a mission's test runs; it is only passed for a final handoff.
+export function createHandoff(db: DB, input: z.infer<typeof HandoffInput>, evidence?: { tests: string; failures: string }): Handoff {
   getProject(db, input.projectId);
   const sections: Record<string, string> = Object.fromEntries(HANDOFF_TEMPLATES[input.kind].map((s) => [s.key, '']));
 
@@ -219,6 +220,9 @@ export function createHandoff(db: DB, input: z.infer<typeof HandoffInput>): Hand
       sections.testing = list('testingStrategy');
       sections.acceptance = list('acceptanceCriteria', 'visualEvidence');
       sections.approvals = list('approvalConditions');
+    }    if (input.kind === 'final' && evidence) {
+      sections.tests = evidence.tests;
+      sections.failures = evidence.failures;
     }
   }
   const id = randomUUID();

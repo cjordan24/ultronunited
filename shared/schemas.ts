@@ -16,6 +16,8 @@ export const ProjectPatch = z
     designConventions: text(20000),
     knownFailures: text(20000),
     activePhase: text(200),
+    // Folder inside the repository where sessions save PNG screenshots. Mission Control only reads it.
+    screenshotDir: text(500).refine((p) => !p.startsWith('/') && !p.split(/[\\/]/).includes('..'), 'Must be a folder inside the repository, written relative to its root.'),
   })
   .partial();
 
@@ -38,6 +40,7 @@ export interface Project {
   designConventions: string;
   knownFailures: string;
   activePhase: string;
+  screenshotDir: string; // empty until the user names a folder
   scan: ProjectScan | null;
   createdAt: string;
   updatedAt: string;
@@ -429,4 +432,151 @@ export interface Enforcement {
   testRuns: TestRun[];
   retryLimit: number;
   pendingReasons: { command: string; reason: string }[]; // recorded, not yet used by a run
+}
+
+// ====================== Phase 4 ======================
+
+// ---------- Git history ----------
+// Stored per project: identifiers, dates, the author's name as Git reports it, the subject line and
+// the changed-file list. Diffs are read when viewed and never stored.
+export const HISTORY_LIMIT = 500;
+
+export interface ChangedFile {
+  status: 'added' | 'modified' | 'deleted' | 'renamed' | 'copied' | 'type-changed' | 'other';
+  path: string;
+  from?: string; // renamed and copied only: the earlier path, as Git's rename detection reports it
+}
+
+export interface Commit {
+  hash: string;
+  authoredAt: string;
+  author: string;
+  subject: string;
+  files: ChangedFile[];
+}
+
+export interface GitHistory {
+  readAt: string | null; // null until history has been read for this project
+  limit: number;
+  commits: Commit[];
+  tags: { name: string; hash: string }[];
+}
+
+export interface Comparison {
+  from: { ref: string; hash: string };
+  to: { ref: string; hash: string };
+  commitCount: number; // commits reachable from `to` and not from `from`
+  files: (ChangedFile & { added: number | null; removed: number | null })[]; // null counts: Git reports the file as binary
+  missions: { id: string; title: string; files: string[] }[]; // missions whose accepted files the comparison touches
+}
+
+const gitRef = z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9][A-Za-z0-9._\/~^-]*$/, 'Not a commit, tag or branch name.');
+export const CompareInput = z.object({ from: gitRef, to: gitRef }).strict();
+
+// ---------- Decision records, known bugs, failed approaches ----------
+export const RECORD_KINDS = [
+  { key: 'decision', label: 'Architectural decision', plural: 'Architectural decisions' },
+  { key: 'bug', label: 'Known bug', plural: 'Known bugs' },
+  { key: 'failed-approach', label: 'Failed approach', plural: 'Failed approaches' },
+] as const;
+export type RecordKind = (typeof RECORD_KINDS)[number]['key'];
+const RECORD_KEYS = RECORD_KINDS.map((k) => k.key) as [RecordKind, ...RecordKind[]];
+
+// What a record rests on. `commit` is checked against the repository; `handoff` names a handoff file or stored handoff.
+export const RecordInput = z.object({
+  kind: z.enum(RECORD_KEYS),
+  title: text(200).min(1),
+  body: text(4000).default(''),
+  basisKind: z.enum(['commit', 'handoff', 'none']).default('none'),
+  basisRef: text(300).default(''),
+  enteredBy: z.enum(['user', 'import']).default('user'), // import = a candidate from a handoff file that the user chose to add
+}).strict();
+export const RecordPatch = RecordInput.omit({ enteredBy: true, kind: true }).partial().strict();
+
+export interface HistoryRecord {
+  id: string;
+  projectId: string;
+  kind: RecordKind;
+  title: string;
+  body: string;
+  basisKind: 'commit' | 'handoff' | 'none';
+  basisRef: string; // full commit hash, or the handoff's file path or title; empty when none
+  enteredBy: 'user' | 'import';
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Offered from handoff files by fixed rules. Nothing here is stored until the user adds it.
+export interface RecordCandidate { kind: RecordKind; title: string; body: string; basisRef: string; heading: string }
+
+// ---------- Feature inventory ----------
+export const INVENTORY_KINDS = ['route', 'page', 'component', 'script', 'other'] as const;
+export const InventoryInput = z.object({
+  name: text(200).min(1),
+  kind: z.enum(INVENTORY_KINDS).default('other'),
+  location: text(500).default(''),
+  note: text(2000).default(''),
+  origin: z.enum(['user', 'candidate']).default('user'), // candidate = found by the scan and added by the user
+}).strict();
+export const InventoryPatch = InventoryInput.omit({ origin: true }).partial().strict();
+
+export interface InventoryItem {
+  id: string;
+  projectId: string;
+  name: string;
+  kind: (typeof INVENTORY_KINDS)[number];
+  location: string;
+  note: string;
+  origin: 'user' | 'candidate';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InventoryScan {
+  scannedFiles: number;
+  truncated: boolean; // the repository has more tracked source files than the scan reads
+  candidates: { name: string; kind: (typeof INVENTORY_KINDS)[number]; location: string }[];
+  // Always candidates, never findings: each names the rule that produced it and the evidence.
+  duplicates: { signal: 'same-export' | 'similar-name'; name: string; files: string[]; evidence: string }[];
+  obsolete: { signal: 'no-importer'; file: string; evidence: string }[];
+}
+
+// ---------- Screenshots ----------
+export const SCREENSHOT_LIMITS = { fileBytes: 15_000_000, projectBytes: 500_000_000, filesPerCollect: 500 } as const;
+
+export interface Screenshot {
+  id: string;
+  projectId: string;
+  assignmentId: string | null;
+  screen: string; // the file's path inside the screenshot folder, without its extension
+  sourcePath: string; // where it was collected from, relative to the project root
+  sha256: string;
+  bytes: number;
+  width: number;
+  height: number;
+  commit: string | null; // the commit the user said these were captured at; null = none recorded
+  isBaseline: boolean;
+  collectedAt: string;
+}
+
+export const CollectInput = z.object({
+  commit: z.union([gitRef, z.literal('')]).default(''), // stated by the user; checked against the repository
+  assignmentId: z.string().min(1).nullable().default(null),
+}).strict();
+
+export interface CollectResult {
+  folder: string;
+  added: Screenshot[];
+  unchanged: number; // same bytes as the latest stored capture of that screen
+  skipped: { path: string; reason: string }[];
+}
+
+export interface ScreenshotComparison {
+  a: Screenshot;
+  b: Screenshot;
+  identical: boolean;
+  sameSize: boolean;
+  changedPixels: number;
+  totalPixels: number;
+  region: { x: number; y: number; width: number; height: number } | null; // bounding box of every changed pixel
 }

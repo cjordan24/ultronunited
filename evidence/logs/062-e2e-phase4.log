@@ -1,0 +1,70 @@
+
+Running 111 tests using 1 worker
+
+  ✓    1 [flow] › tests/e2e/flow.spec.ts:11:1 › six navigation areas, each stating what is implemented and planned (1.5s)
+  ✓    2 [flow] › tests/e2e/flow.spec.ts:22:1 › Mission Monitor shows no fabricated activity (289ms)
+  ✓    3 [flow] › tests/e2e/flow.spec.ts:43:1 › register a project, edit it, and reopen it after a reload (1.1s)
+  ✓    4 [flow] › tests/e2e/flow.spec.ts:71:1 › view and edit global and project-specific policies (891ms)
+  ✓    5 [flow] › tests/e2e/flow.spec.ts:93:1 › inspect and export permanent agents (707ms)
+  ✓    6 [flow] › tests/e2e/flow.spec.ts:107:1 › enter a prompt, structure it, and export the assignment with the original preserved (1.0s)
+  ✓    7 [flow] › tests/e2e/flow.spec.ts:145:1 › create a handoff from the template and export it (848ms)
+  ✓    8 [flow] › tests/e2e/flow.spec.ts:168:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (1.1s)
+  ✓    9 [flow] › tests/e2e/flow.spec.ts:208:1 › raise, approve, and decline scope-change requests, with each outcome in the export (1.1s)
+  ✓   10 [flow] › tests/e2e/flow.spec.ts:237:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (924ms)
+  ✓   11 [flow] › tests/e2e/flow.spec.ts:259:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (1.1s)
+  ✓   12 [orb] › tests/e2e/orb.spec.ts:20:1 › the orb is the landing view: six fields, nine agents, a core, and one click to each destination (1.4s)
+  ✓   13 [orb] › tests/e2e/orb.spec.ts:45:1 › a field opens into its agents; a shared agent is one definition in every field; back and home work (1.2s)
+  ✓   14 [orb] › tests/e2e/orb.spec.ts:81:1 › keyboard and search reach everything; dialogs close with Escape (1.1s)
+  ✓   15 [orb] › tests/e2e/orb.spec.ts:110:1 › an agent is canonical across views: the edit made in Agent HQ shows on the orb, and supervisors still cannot get Edit or Write (598ms)
+  ✓   16 [orb] › tests/e2e/orb.spec.ts:123:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export (1.9s)
+  ✓   17 [orb] › tests/e2e/orb.spec.ts:190:1 › a pending scope decision surfaces at the core and is final once made (942ms)
+
+  ✓   18 [orb] › tests/e2e/orb.spec.ts:210:1 › switching project never mixes missions (730ms)
+  ✓   19 [orb] › tests/e2e/orb.spec.ts:233:1 › Mission Monitor and History show stored records only, with nothing presented as execution (446ms)
+  ✓   20 [orb] › tests/e2e/orb.spec.ts:254:1 › the orb stays usable with motion off and with no canvas at all (3.0s)
+  ✓   21 [orb] › tests/e2e/orb.spec.ts:281:3 › phone › portrait: touch targets, a foldable inspector sheet, and the tab bar always reachable (862ms)
+  ✓   22 [orb] › tests/e2e/orb.spec.ts:300:3 › phone › landscape: the orb and the mission review fit without sideways scrolling (573ms)
+
+  ✓   23 [orb] › tests/e2e/orb.spec.ts:314:1 › enforcement: preview, install, a blocked edit becomes a scope decision, test runs are recorded, uninstall restores the repository (2.7s)
+  ✓   24 [orb] › tests/e2e/orb.spec.ts:397:1 › measured: idle frame rate and page weight of the overview (recorded, not a target) (3.5s)
+
+  ✓   25 [history] › tests/e2e/phase4.spec.ts:33:1 › set up a repository with a rename, a tag, a handoff file and saved screenshots (501ms)
+  ✓   26 [history] › tests/e2e/phase4.spec.ts:58:1 › Git history: nothing until it is read, then every commit with its identifier, a rename shown as a rename, and the diff on request (1.2s)
+  ✘   27 [history] › tests/e2e/phase4.spec.ts:83:1 › compare two releases: changed files, the rename, and the mission whose accepted file is touched (5.3s)
+  -   28 [history] › tests/e2e/phase4.spec.ts:101:1 › project record: candidates come from the handoff file, a record exists only once added, and a commit basis is checked
+  -   29 [history] › tests/e2e/phase4.spec.ts:130:1 › screenshots: collected from the named folder, no commit assumed, a changed capture is different with its region, an unchanged one adds nothing
+  -   30 [history] › tests/e2e/phase4.spec.ts:188:1 › feature inventory: scan candidates can be added; duplicate and obsolete results are labelled candidates with evidence
+  -   31 [history] › tests/e2e/phase4.spec.ts:218:1 › the Memory field counts what is stored, a final handoff takes no test results it was not given, and the ledger says what is real
+
+
+  1) [history] › tests/e2e/phase4.spec.ts:83:1 › compare two releases: changed files, the rename, and the mission whose accepted file is touched 
+
+    Error: expect(locator).toHaveValue(expected) failed
+
+    Locator:  getByRole('region', { name: 'Compare' }).getByLabel('From')
+    Expected: "v1.0.0"
+    Received: "v1.1.0"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveValue" getByRole('region', { name: 'Compare' }).getByLabel('From') with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Compare' }).getByLabel('From')
+        12 × locator resolved to <input id="_r_0_" required="" type="text" name="from" class="mono" list="mc-refs" value="v1.1.0" aria-describedby="_r_0_-hint"/>
+           - unexpected value "v1.1.0"
+
+
+      84 |   await select(page);
+      85 |   const compare = page.getByRole('region', { name: 'Compare' });
+    > 86 |   await expect(compare.getByLabel('From')).toHaveValue('v1.0.0');
+         |                                            ^
+      87 |   await expect(compare.getByLabel('To')).toHaveValue('v1.1.0');
+      88 |   await compare.getByRole('button', { name: 'Compare' }).click();
+      89 |   const result = compare.getByRole('region', { name: 'Comparison result' });
+        at /Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/phase4.spec.ts:86:44
+
+    Error Context: test-results/phase4-compare-two-release-da99a-se-accepted-file-is-touched-history/error-context.md
+
+  1 failed
+    [history] › tests/e2e/phase4.spec.ts:83:1 › compare two releases: changed files, the rename, and the mission whose accepted file is touched 
+  84 did not run
+  26 passed (41.8s)

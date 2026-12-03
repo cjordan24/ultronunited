@@ -3,7 +3,7 @@
 // calls a model.
 import { useMemo, useState } from 'react';
 import { CURRENT_PHASE, ROADMAP } from '../../shared/features.ts';
-import type { Assignment, Handoff, Policy, Project, Team } from '../../shared/schemas.ts';
+import type { Assignment, GitHistory, Handoff, Policy, Project, Team } from '../../shared/schemas.ts';
 import { get } from '../api.ts';
 import { Branch, type BranchRow } from '../orb/Branch.tsx';
 import { Orb } from '../orb/Orb.tsx';
@@ -213,13 +213,22 @@ function FieldPanel({ field, project, mission, team, missions, members }: { fiel
   const f = fieldOf(field);
   const { data: rules } = useData(() => (field === 'govern' ? Promise.all([get<Policy[]>('/policies'), project ? get<Policy[]>(`/policies?projectId=${project.id}`) : Promise.resolve([])]) : Promise.resolve(null)), [field, project?.id]);
   const { data: handoffs } = useData(() => (field === 'memory' ? get<Handoff[]>('/handoffs') : Promise.resolve(null)), [field]);
+  // Counts of what the Historian holds for the selected project. Each is a stored row count, nothing more.
+  const { data: memory } = useData(() => (field === 'memory' && project
+    ? Promise.all([get<GitHistory>(`/projects/${project.id}/history`), get<unknown[]>(`/projects/${project.id}/records`), get<unknown[]>(`/projects/${project.id}/screenshots`)])
+    : Promise.resolve(null)), [field, project?.id]);
   const count = (key: Parameters<typeof accepted>[1]) => (mission ? accepted(mission, key).length : 0);
   const facts: [string, string][] = {
     plan: [['Missions', String(missions.length)], ['Recommendations to review', String(missions.reduce((n, a) => n + pending(a), 0))]],
     build: [['Specialists on the selected mission', mission ? String(team?.specialists.length ?? 0) : 'No mission selected'], ['Tasks with no agent', mission ? String(team?.uncovered.length ?? 0) : 'No mission selected']],
     verify: [['Accepted testing items', mission ? String(count('testingStrategy')) : 'No mission selected'], ['Accepted acceptance criteria', mission ? String(count('acceptanceCriteria')) : 'No mission selected'], ['Recorded test runs', 'Not connected (Phase 3)']],
     release: [['Release activity', 'None recorded. Execution is not connected.']],
-    memory: [['Handoffs', handoffs ? String(handoffs.filter((h) => !project || h.projectId === project.id).length) : '…']],
+    memory: [
+      ['Handoffs', handoffs ? String(handoffs.filter((h) => !project || h.projectId === project.id).length) : '…'],
+      ['Commits read', !project ? 'No project selected' : memory ? (memory[0].readAt ? String(memory[0].commits.length) : 'Not read yet') : '…'],
+      ['Decisions, bugs and failed approaches', !project ? 'No project selected' : memory ? String(memory[1].length) : '…'],
+      ['Screenshots collected', !project ? 'No project selected' : memory ? String(memory[2].length) : '…'],
+    ],
     govern: [['Global rules enabled', rules ? `${rules[0].filter((r) => r.enabled).length} of ${rules[0].length}` : '…'], ['Project rules', project ? (rules ? String(rules[1].length) : '…') : 'No project selected'], ['Enforcement', 'By hooks, where a mission is installed']],
   }[field] as [string, string][];
 

@@ -177,6 +177,60 @@ const MIGRATIONS: string[] = [
   DROP TABLE blocked_actions;
   ALTER TABLE blocked_actions_new RENAME TO blocked_actions;
   `,
+  // 5: Phase 4. Git history metadata, the long-term record, the feature inventory and collected screenshots.
+  `
+  ALTER TABLE projects ADD COLUMN screenshot_dir TEXT NOT NULL DEFAULT '';
+  ALTER TABLE projects ADD COLUMN history_read_at TEXT;
+  -- Metadata only: no diff and no file content is stored.
+  CREATE TABLE commits (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    hash TEXT NOT NULL,
+    position INTEGER NOT NULL, -- 0 is the newest commit read
+    authored_at TEXT NOT NULL,
+    author TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    files TEXT NOT NULL,
+    PRIMARY KEY (project_id, hash)
+  );
+  CREATE TABLE records (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('decision','bug','failed-approach')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    basis_kind TEXT NOT NULL CHECK (basis_kind IN ('commit','handoff','none')),
+    basis_ref TEXT NOT NULL DEFAULT '',
+    entered_by TEXT NOT NULL CHECK (entered_by IN ('user','import')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE inventory (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    location TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    origin TEXT NOT NULL CHECK (origin IN ('user','candidate')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  -- One row per collected capture. The image bytes live in the data folder, named by their hash.
+  CREATE TABLE screenshots (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    assignment_id TEXT REFERENCES assignments(id) ON DELETE SET NULL,
+    screen TEXT NOT NULL,
+    source_path TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    width INTEGER NOT NULL,
+    height INTEGER NOT NULL,
+    commit_hash TEXT, -- NULL = no commit was recorded; never guessed
+    is_baseline INTEGER NOT NULL DEFAULT 0,
+    collected_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

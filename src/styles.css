@@ -333,3 +333,21 @@ a { text-decoration-color: rgba(233, 187, 78, 0.5); }
   .orb-stage li { transition: none; }
 }
 .items select { width: auto; max-width: 100%; }
+
+/* ---------- Phase 4: history, records, screenshots, inventory ---------- */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.timeline details.more { border-top: 0; padding: 0.15rem 0 0; }
+.timeline details.more ul { margin-bottom: 0.5rem; }
+.shots, .captures { list-style: none; margin: 0; padding: 0; }
+.shots > li { border-top: 1px solid rgba(255, 255, 255, 0.1); padding: 0.8rem 0; }
+.shots h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+.captures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 0.9rem; }
+.captures li { display: grid; gap: 0.3rem; align-content: start; min-width: 0; }
+.captures img, .compare img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: contain; object-position: top left; border: 1px solid var(--border); border-radius: 6px; background: var(--sunken); }
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.compare figure { margin: 0; min-width: 0; }
+.compare img { max-height: none; }
+.compare figcaption { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
+.compare .overlay { position: relative; }
+.compare .overlay img:first-child { opacity: 0.35; }
+.compare .overlay img:last-child { position: absolute; inset: 0; background: none; border-color: transparent; }

@@ -3,6 +3,9 @@ import { HANDOFF_TEMPLATES, type Assignment, type AuditEntry, type Handoff, type
 import { api, get } from '../api.ts';
 import { useProjectId } from '../state.ts';
 import { Empty, ErrorNote, Field, ModuleHeader, useData, when } from '../ui.tsx';
+import { Gallery } from './Gallery.tsx';
+import { GitHistory } from './GitHistory.tsx';
+import { Records } from './Records.tsx';
 import { useMissionRecords } from './records.ts';
 
 export function History() {
@@ -13,6 +16,8 @@ export function History() {
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const selected = handoffs?.find((h) => h.id === selectedId) ?? null;
+  const [projectId] = useProjectId();
+  const project = projects?.find((p) => p.id === projectId) ?? null;
 
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -36,7 +41,7 @@ export function History() {
     <>
       <ModuleHeader module="history" actions={!noProjects && <button className="btn primary" onClick={() => setCreating((c) => !c)}>{creating ? 'Cancel' : 'New handoff'}</button>} />
       <div className="notice">
-        Handoffs are written by hand from a fixed template. Mission Control fills in only what a linked assignment already records; it does not yet read Git history, test runs, or screenshots. The audit log below records changes made in this app only.
+        Git history is read with commands that only read, and every commit is shown with its identifier. Decisions, known bugs and failed approaches are written by you. Screenshots are files a session saved; Mission Control collects and compares them and never creates one. A final handoff linked to a mission starts with the test runs its hooks recorded; everything else in a handoff is written by hand.
       </div>
       <ErrorNote error={error} />
 
@@ -87,6 +92,14 @@ export function History() {
             : <Empty title="Select a handoff">Open one to edit or export it.</Empty>}
         </div>
       )}
+      {project ? (
+        <div style={{ marginTop: '1rem' }}>
+          <h2>Project record: {project.name}</h2>
+          <GitHistory key={`g-${project.id}`} projectId={project.id} />
+          <Records key={`r-${project.id}`} projectId={project.id} />
+          <Gallery key={`s-${project.id}`} project={project} missions={(assignments ?? []).filter((a) => a.projectId === project.id)} />
+        </div>
+      ) : projects && projects.length > 0 && <p className="notice" style={{ marginTop: '1rem' }}>Choose a project in the top bar to see its Git history, records and screenshots.</p>}
       <Timeline handoffs={handoffs ?? []} />
       <AuditLog />
     </>
@@ -94,7 +107,7 @@ export function History() {
 }
 
 // A branch per mission, built from stored records only: when the prompt was saved, each analysis
-// run, each scope request and decision, each handoff. No Git history and no test results are read.
+// run, each scope request and decision, each handoff. Git history has its own panel above.
 function Timeline({ handoffs }: { handoffs: Handoff[] }) {
   const [projectId] = useProjectId();
   const { data: records, error } = useMissionRecords(projectId);

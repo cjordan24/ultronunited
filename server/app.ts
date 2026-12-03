@@ -2,12 +2,13 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { ZodError } from 'zod';
 import { CURRENT_PHASE, EXECUTION_STATES, FEATURES, MODULES, RESOURCE_PROFILE_DEFS, ROADMAP } from '../shared/features.ts';
 import {
   AgentPatch, AnalyseInput, ANALYSIS_MODELS, AssignmentInput, AssignmentPatch, HandoffInput, HandoffPatch, PolicyInput, PolicyPatch,
-  ClassificationInput, PRICES_AS_OF, ProjectInput, ProjectPatch, RetryReasonInput, ScopeDecision, ScopeRequestInput, SettingsPatch,
+  ClassificationInput, CollectInput, CompareInput, InventoryInput, InventoryPatch, PRICES_AS_OF, RecordInput, RecordPatch, ProjectInput, ProjectPatch, RetryReasonInput, ScopeDecision, ScopeRequestInput, SettingsPatch,
 } from '../shared/schemas.ts';
 import { agentManifest, agentMarkdown } from './agents.ts';
 import { analyse, estimates, generateSpecialist, teamFor } from './analysis.ts';
@@ -15,7 +16,10 @@ import { deploymentInstructions, specialistMarkdown, teamManifest } from './fact
 import { anthropicClient, type LlmClient } from './llm.ts';
 import { openDb, type DB } from './db.ts';
 import { enforcementFor, postToolUse, preToolUse, reclassify, recordRetryReason } from './hooks.ts';
+import * as history from './history.ts';
 import { HttpError } from './http.ts';
+import * as inventory from './inventory.ts';
+import * as shots from './screenshots.ts';
 import { install, planInstall, refresh, uninstall } from './install.ts';
 import { assignmentMarkdown, handoffMarkdown } from './render.ts';
 import * as store from './store.ts';
@@ -24,21 +28,22 @@ interface Ctx {
   db: DB;
   llm: LlmClient | null;
   baseUrl: string; // where this server is listening; written into installed hooks
+  dataDir: string; // Mission Control's own folder; collected screenshots are kept under it
   params: string[];
   query: URLSearchParams;
   body: unknown;
 }
 // A handler returns JSON-serialisable data, or a file to send as text.
-type Result = unknown | { file: string; type: string; content: string };
+type Result = unknown | { file: string; type: string; content: string | Buffer };
 type Route = [method: string, pattern: RegExp, handler: (c: Ctx) => Result | Promise<Result>];
 
-const file = (name: string, type: string, content: string) => ({ file: name, type, content });
+const file = (name: string, type: string, content: string | Buffer) => ({ file: name, type, content });
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'export';
 const ID = '([0-9a-f-]{36})';
 
 const routes: Route[] = [
   ['GET', /^\/api\/meta$/, () => ({
-    version: '0.3.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
+    version: '0.4.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
     executionStates: EXECUTION_STATES, resourceProfiles: RESOURCE_PROFILE_DEFS,
   })],
 
@@ -46,7 +51,7 @@ const routes: Route[] = [
   ['POST', /^\/api\/projects$/, ({ db, body }) => store.createProject(db, ProjectInput.parse(body))],
   ['GET', new RegExp(`^/api/projects/${ID}$`), ({ db, params }) => store.getProject(db, params[0])],
   ['PATCH', new RegExp(`^/api/projects/${ID}$`), ({ db, params, body }) => store.updateProject(db, params[0], ProjectPatch.parse(body))],
-  ['DELETE', new RegExp(`^/api/projects/${ID}$`), ({ db, params }) => store.deleteProject(db, params[0])],
+  ['DELETE', new RegExp(`^/api/projects/${ID}$`), ({ db, dataDir, params }) => { store.deleteProject(db, params[0]); shots.removeStore(dataDir, params[0]); }],
   ['POST', new RegExp(`^/api/projects/${ID}/open$`), ({ db, params }) => store.openProject(db, params[0])],
   ['POST', new RegExp(`^/api/projects/${ID}/rescan$`), ({ db, params }) => store.rescanProject(db, params[0])],
 
@@ -122,7 +127,11 @@ const routes: Route[] = [
   }],
 
   ['GET', /^\/api\/handoffs$/, ({ db }) => store.listHandoffs(db)],
-  ['POST', /^\/api\/handoffs$/, ({ db, body }) => store.createHandoff(db, HandoffInput.parse(body))],
+  ['POST', /^\/api\/handoffs$/, ({ db, body }) => {
+    const input = HandoffInput.parse(body);
+    // A final handoff for a mission starts with what its hooks recorded: test runs and failures still open.
+    return store.createHandoff(db, input, input.kind === 'final' && input.assignmentId ? history.handoffEvidence(db, input.assignmentId) : undefined);
+  }],
   ['PATCH', new RegExp(`^/api/handoffs/${ID}$`), ({ db, params, body }) => store.updateHandoff(db, params[0], HandoffPatch.parse(body))],
   ['DELETE', new RegExp(`^/api/handoffs/${ID}$`), ({ db, params }) => store.deleteHandoff(db, params[0])],
   ['GET', new RegExp(`^/api/handoffs/${ID}/export\\.md$`), ({ db, params }) => {
@@ -141,6 +150,34 @@ const routes: Route[] = [
   ['POST', new RegExp(`^/api/test-runs/${ID}/classify$`), ({ db, params, body }) => reclassify(db, params[0], ClassificationInput.parse(body).classification)],
   ['POST', new RegExp(`^/api/hooks/${ID}/pre$`), ({ db, params, body }) => preToolUse(db, params[0], body)],
   ['POST', new RegExp(`^/api/hooks/${ID}/post$`), ({ db, params, body }) => postToolUse(db, params[0], body)],
+
+  // ---------- Phase 4: Git history, the long-term record, feature inventory, screenshots ----------
+  ['GET', new RegExp(`^/api/projects/${ID}/history$`), ({ db, params }) => history.getHistory(db, params[0])],
+  ['POST', new RegExp(`^/api/projects/${ID}/history/read$`), ({ db, params }) => history.readHistory(db, params[0])],
+  ['GET', new RegExp(`^/api/projects/${ID}/commits/([0-9a-f]{7,64})/diff$`), ({ db, params }) => history.commitDiff(db, params[0], params[1])],
+  ['GET', new RegExp(`^/api/projects/${ID}/compare$`), ({ db, params, query }) => {
+    const input = CompareInput.parse({ from: query.get('from') ?? '', to: query.get('to') ?? '' });
+    return history.compare(db, params[0], input.from, input.to);
+  }],
+  ['GET', new RegExp(`^/api/projects/${ID}/records$`), ({ db, params }) => history.listRecords(db, params[0])],
+  ['GET', new RegExp(`^/api/projects/${ID}/record-candidates$`), ({ db, params }) => history.recordCandidates(db, params[0])],
+  ['POST', new RegExp(`^/api/projects/${ID}/records$`), ({ db, params, body }) => history.createRecord(db, params[0], RecordInput.parse(body))],
+  ['PATCH', new RegExp(`^/api/records/${ID}$`), ({ db, params, body }) => history.updateRecord(db, params[0], RecordPatch.parse(body))],
+  ['DELETE', new RegExp(`^/api/records/${ID}$`), ({ db, params }) => history.deleteRecord(db, params[0])],
+
+  ['GET', new RegExp(`^/api/projects/${ID}/inventory$`), ({ db, params }) => inventory.listInventory(db, params[0])],
+  ['GET', new RegExp(`^/api/projects/${ID}/inventory/scan$`), ({ db, params }) => inventory.scanInventory(db, params[0])],
+  ['POST', new RegExp(`^/api/projects/${ID}/inventory$`), ({ db, params, body }) => inventory.createItem(db, params[0], InventoryInput.parse(body))],
+  ['PATCH', new RegExp(`^/api/inventory/${ID}$`), ({ db, params, body }) => inventory.updateItem(db, params[0], InventoryPatch.parse(body))],
+  ['DELETE', new RegExp(`^/api/inventory/${ID}$`), ({ db, params }) => inventory.deleteItem(db, params[0])],
+
+  ['GET', new RegExp(`^/api/projects/${ID}/screenshots$`), ({ db, params }) => shots.listScreenshots(db, params[0])],
+  ['POST', new RegExp(`^/api/projects/${ID}/screenshots/collect$`), ({ db, dataDir, params, body }) => shots.collect(db, dataDir, params[0], CollectInput.parse(body))],
+  ['GET', new RegExp(`^/api/screenshots/${ID}/image\\.png$`), ({ db, dataDir, params }) => file('screenshot.png', 'image/png', shots.imageBytes(db, dataDir, params[0]))],
+  ['GET', new RegExp(`^/api/screenshots/${ID}/compare/${ID}$`), ({ db, dataDir, params }) => shots.compareScreenshots(db, dataDir, params[0], params[1])],
+  ['GET', new RegExp(`^/api/screenshots/${ID}/difference/${ID}\\.png$`), ({ db, dataDir, params }) => file('difference.png', 'image/png', shots.diffImage(db, dataDir, params[0], params[1]))],
+  ['POST', new RegExp(`^/api/screenshots/${ID}/baseline$`), ({ db, params }) => shots.setBaseline(db, params[0])],
+  ['DELETE', new RegExp(`^/api/screenshots/${ID}$`), ({ db, dataDir, params }) => shots.deleteScreenshot(db, dataDir, params[0])],
 ];
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -168,8 +205,8 @@ async function readJson(req: IncomingMessage, limit = 1_000_000): Promise<unknow
   }
 }
 
-function send(res: ServerResponse, status: number, type: string, body: string, headers: Record<string, string> = {}) {
-  res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
+function send(res: ServerResponse, status: number, type: string, body: string | Buffer, headers: Record<string, string> = {}) {
+  res.writeHead(status, { 'Content-Type': typeof body === 'string' ? `${type}; charset=utf-8` : type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers });
   res.end(body);
 }
 
@@ -192,6 +229,7 @@ function serveStatic(staticDir: string, pathname: string, res: ServerResponse) {
 export function createApp(options: { dbFile: string; staticDir?: string; llm?: LlmClient | null }): { server: Server; db: DB } {
   const db = openDb(options.dbFile);
   const llm = options.llm === undefined ? anthropicClient() : options.llm;
+  const dataDir = options.dbFile === ':memory:' ? join(tmpdir(), 'mission-control-memory') : dirname(resolve(options.dbFile));
 
   const server = createServer(async (req, res) => {
     try {
@@ -216,14 +254,14 @@ export function createApp(options: { dbFile: string; staticDir?: string; llm?: L
         const body = method === 'POST' || method === 'PATCH' ? await readJson(req, url.pathname.startsWith('/api/hooks/') ? 32_000_000 : undefined) : undefined; // a hook payload carries the file being written
         const { address, port } = server.address() as AddressInfo;
         const baseUrl = `http://${address.includes(':') ? `[${address}]` : address}:${port}`;
-        const result = (await handler({ db, llm, baseUrl, params: match.slice(1), query: url.searchParams, body })) as any;
+        const result = (await handler({ db, llm, baseUrl, dataDir, params: match.slice(1), query: url.searchParams, body })) as any;
         // Every change is logged by what it was and which record it touched. Bodies are never logged.
         // Hook calls come from a session, not the user; what they block is logged where it is decided.
         if (method !== 'GET' && !url.pathname.startsWith('/api/hooks/')) {
           const action = `${method} ${url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')}`;
           store.audit(db, 'user', action, match[1] ?? (typeof result?.id === 'string' ? result.id : null));
         }
-        if (result && typeof result.file === 'string' && typeof result.content === 'string') {
+        if (result && typeof result.file === 'string' && (typeof result.content === 'string' || Buffer.isBuffer(result.content))) {
           const disposition = url.searchParams.has('download') ? { 'Content-Disposition': `attachment; filename="${result.file}"` } : undefined;
           return send(res, 200, result.type, result.content, disposition);
         }

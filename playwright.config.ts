@@ -17,9 +17,10 @@ export default defineConfig({
   projects: [
     { name: 'flow', testMatch: 'flow.spec.ts', use: { viewport: { width: 1440, height: 900 } } },
     { name: 'orb', testMatch: 'orb.spec.ts', dependencies: ['flow'], use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'desktop', testMatch: 'screenshots.spec.ts', dependencies: ['orb'], use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'mobile', testMatch: 'screenshots.spec.ts', dependencies: ['orb'], use: { ...devices['Pixel 7'] } },
-    { name: 'landscape', testMatch: 'screenshots.spec.ts', dependencies: ['orb'], use: { ...devices['Pixel 7 landscape'] } },
-    { name: 'reduced-motion', testMatch: 'screenshots.spec.ts', dependencies: ['orb'], use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
+    { name: 'history', testMatch: 'phase4.spec.ts', dependencies: ['orb'], use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'desktop', testMatch: 'screenshots.spec.ts', dependencies: ['history'], use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'mobile', testMatch: 'screenshots.spec.ts', dependencies: ['history'], use: { ...devices['Pixel 7'] } },
+    { name: 'landscape', testMatch: 'screenshots.spec.ts', dependencies: ['history'], use: { ...devices['Pixel 7 landscape'] } },
+    { name: 'reduced-motion', testMatch: 'screenshots.spec.ts', dependencies: ['history'], use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
   ],
 });

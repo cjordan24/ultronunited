@@ -15,7 +15,7 @@ export const MODULES: { key: ModuleKey; label: string; summary: string }[] = [
   { key: 'prompt-lab', label: 'Prompt Lab', summary: 'Turn a raw prompt into a structured, scope-bounded assignment.' },
   { key: 'agent-hq', label: 'Agent HQ', summary: 'The agent constellation, the team factory, and exports in Claude Code formats.' },
   { key: 'mission-monitor', label: 'Mission Monitor', summary: 'What installed hooks have blocked and recorded, and where each mission stands. Live supervision comes later.' },
-  { key: 'history', label: 'History', summary: 'Handoffs and the long-term project record.' },
+  { key: 'history', label: 'History', summary: 'Git history, the long-term record, collected screenshots and handoffs.' },
   { key: 'policies', label: 'Rules & Policies', summary: 'The standing constitution, project rules, and resource profiles.' },
 ];
 
@@ -28,7 +28,7 @@ export const ROADMAP: { phase: Feature['phase']; title: string }[] = [
   { phase: 6, title: 'Advanced Multi-Agent Orchestration' },
 ];
 
-export const CURRENT_PHASE = 3;
+export const CURRENT_PHASE = 4;
 
 const f = (module: ModuleKey, phase: Feature['phase'], name: string): Feature => ({
   module,
@@ -74,6 +74,7 @@ export const FEATURES: Feature[] = [
   f('history', 4, 'Git history reading, commit and release comparison'),
   f('history', 4, 'Architectural decision records, known bugs, failed approaches'),
   f('history', 4, 'Screenshot baselines, before/after comparison, visual diffing, galleries'),
+  f('history', 4, 'Final handoffs start with the test runs and open failures that hooks recorded'),
   f('history', 5, 'Final handoffs populated from recorded execution evidence'),
 
   f('policies', 1, 'Standing Project Constitution: 17 global rules, view, edit, enable/disable'),
