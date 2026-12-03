@@ -1,0 +1,53 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ✓ tests/unit/api.test.ts (19 tests) 455ms
+ ❯ tests/unit/phase2.test.ts (17 tests | 1 failed) 890ms
+   ✓ deterministic pre-pass > finds and verifies paths, locates identifiers, flags approval wording, and makes no model call 49ms
+   ✓ deterministic pre-pass > does not repeat findings when run twice 64ms
+   ✓ model analysis > adds validated output as recommendations and records the usage the API reported 38ms
+   ✓ model analysis > uses the saved default model, and only Sonnet 5.5 or Haiku 5.5 can be chosen 75ms
+   ✓ model analysis > rejects a reply of the wrong shape, adds nothing, and still records its usage 33ms
+   ✓ model analysis > discards a reply that was cut off or declined 58ms
+   ✓ model analysis > enforces the spending cap before sending and limits the reply so it cannot exceed it 84ms
+   ✓ model analysis > gives a labelled estimate for both models without calling either 31ms
+   ✓ scope-change requests > raises, approves, and declines requests, and shows each outcome in the export 25ms
+   ✓ scope-change requests > does not let a client attach a scope-request reference that was never approved 6ms
+   × agent factory > builds the smallest team, justifies each member, and declines duplicates of permanent agents 18ms
+     → expected [ …(2) ] to deeply equal [ Array(1) ]
+   ✓ agent factory > keeps within the resource profile by folding work into fewer specialists 5ms
+   ✓ agent factory > exports specialist files, a manifest, and Subagent Deployment Instructions that state nothing was launched 11ms
+   ✓ agent factory > asks the model only for tasks nothing else covers, and stores the specialist it defines 45ms
+   ✓ editable permanent agents > saves edits, exports them, refuses Edit or Write for supervisors, and can restore the built-in definition 27ms
+   ✓ audit log > records each change with its target and never records prompt text 8ms
+   ✓ without an API key > still runs the pre-pass, and refuses model analysis with a clear reason 62ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/phase2.test.ts > agent factory > builds the smallest team, justifies each member, and declines duplicates of permanent agents
+AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+    "Add a CSV export button to the reports page",
++   "Capture screenshots of the reports page",
+  ]
+
+ ❯ tests/unit/phase2.test.ts:262:31
+    260|     const fe = team.specialists[0];
+    261|     expect(fe.id).toBe(`frontend-implementer-${id.slice(0, 8)}`);
+    262|     expect(fe.taskBoundaries).toEqual(['Add a CSV export button to the…
+       |                               ^
+    263|     expect(fe.files).toEqual(['src/reports.tsx']);
+    264|     expect(fe.prohibited).toContain('Do not change the PDF export');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 35 passed (36)
+   Start at  10:18:39
+   Duration  1.97s (transform 235ms, setup 0ms, collect 1.02s, tests 1.34s, environment 0ms, prepare 300ms)
+

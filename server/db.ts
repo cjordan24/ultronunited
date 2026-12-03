@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { PERMANENT_AGENTS } from './agents.ts';
 import { CONSTITUTION } from './constitution.ts';
 
 export type DB = Database.Database;
@@ -61,6 +62,56 @@ const MIGRATIONS: string[] = [
     updated_at TEXT NOT NULL
   );
   `,
+  // 2: Phase 2. Analyses, scope-change requests, editable agents, generated specialists, settings, audit log.
+  `
+  CREATE TABLE analyses (
+    id TEXT PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('prepass','llm','specialist')),
+    model TEXT,
+    status TEXT NOT NULL CHECK (status IN ('ok','failed')),
+    error TEXT,
+    prepass TEXT NOT NULL,
+    output TEXT,
+    usage TEXT,
+    cost_usd REAL,
+    added INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE scope_requests (
+    id TEXT PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    estimated_cost TEXT NOT NULL DEFAULT '',
+    section TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','approved','declined')),
+    created_at TEXT NOT NULL,
+    decided_at TEXT
+  );
+  CREATE TABLE agents (
+    id TEXT PRIMARY KEY,
+    definition TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    edited INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE generated_agents (
+    id TEXT PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    definition TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  -- Who did what to which record, and when. Never prompt bodies, file contents, or secrets.
+  CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL CHECK (actor IN ('user','mission-control')),
+    action TEXT NOT NULL,
+    target_id TEXT
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {
@@ -77,6 +128,7 @@ export function openDb(file: string): DB {
     })();
   }
   seedConstitution(db);
+  seedAgents(db);
   return db;
 }
 
@@ -89,5 +141,14 @@ function seedConstitution(db: DB) {
   const now = new Date().toISOString();
   db.transaction(() => {
     CONSTITUTION.forEach((p, i) => insert.run(p.id, p.title, p.rule, p.detail, p.category, i, now));
+  })();
+}
+
+// Insert-only for the same reason: an agent the user has edited keeps their version across upgrades.
+function seedAgents(db: DB) {
+  const insert = db.prepare('INSERT OR IGNORE INTO agents (id, definition, sort_order, updated_at) VALUES (?, ?, ?, ?)');
+  const now = new Date().toISOString();
+  db.transaction(() => {
+    PERMANENT_AGENTS.forEach((a, i) => insert.run(a.id, JSON.stringify(a), i, now));
   })();
 }

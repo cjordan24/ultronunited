@@ -1,0 +1,49 @@
+
+Running 23 tests using 1 worker
+
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:11:1 › six navigation areas, each stating what is implemented and planned (684ms)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:22:1 › Mission Monitor shows no fabricated activity (214ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:29:1 › register a project, edit it, and reopen it after a reload (815ms)
+  ✓   4 [flow] › tests/e2e/flow.spec.ts:57:1 › view and edit global and project-specific policies (599ms)
+  ✓   5 [flow] › tests/e2e/flow.spec.ts:79:1 › inspect and export permanent agents (412ms)
+  ✓   6 [flow] › tests/e2e/flow.spec.ts:93:1 › enter a prompt, structure it, and export the assignment with the original preserved (636ms)
+  ✓   7 [flow] › tests/e2e/flow.spec.ts:131:1 › create a handoff from the template and export it (546ms)
+  ✓   8 [flow] › tests/e2e/flow.spec.ts:154:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (773ms)
+  ✓   9 [flow] › tests/e2e/flow.spec.ts:194:1 › raise, approve, and decline scope-change requests, with each outcome in the export (767ms)
+  ✘  10 [flow] › tests/e2e/flow.spec.ts:223:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (5.3s)
+  -  11 [flow] › tests/e2e/flow.spec.ts:243:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log
+
+
+  1) [flow] › tests/e2e/flow.spec.ts:223:1 › agent factory builds a justified team and declines a duplicate of a permanent agent 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByTestId('team').locator('details')
+    Expected: 1
+    Received: 2
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByTestId('team').locator('details') with timeout 5000ms
+      - waiting for getByTestId('team').locator('details')
+        - locator resolved to 0 elements
+        - unexpected value "0"
+        13 × locator resolved to 2 elements
+           - unexpected value "2"
+
+
+      225 |   await page.getByLabel('Assignment').selectOption({ label: 'Release export' });
+      226 |   const team = page.getByTestId('team');
+    > 227 |   await expect(team.locator('details')).toHaveCount(1);
+          |                                         ^
+      228 |   await expect(team.locator('details summary')).toContainText('Frontend Implementer');
+      229 |   await team.locator('details summary').click();
+      230 |   await expect(team.locator('details')).toContainText('2 tasks match the Frontend Implementer template'); // the CSV button and the approved Excel export
+        at /Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/flow.spec.ts:227:41
+
+    Error Context: test-results/flow-agent-factory-builds--36ae2-licate-of-a-permanent-agent-flow/error-context.md
+
+  1 failed
+    [flow] › tests/e2e/flow.spec.ts:223:1 › agent factory builds a justified team and declines a duplicate of a permanent agent 
+  13 did not run
+  9 passed (13.7s)

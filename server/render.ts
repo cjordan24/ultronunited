@@ -1,6 +1,6 @@
 // Markdown exports. Pure functions of recorded data: nothing here infers or invents content.
 import { RESOURCE_PROFILE_DEFS } from '../shared/features.ts';
-import { ASSIGNMENT_SECTIONS, HANDOFF_TEMPLATES, type Assignment, type Handoff, type Policy, type Project } from '../shared/schemas.ts';
+import { ASSIGNMENT_SECTIONS, HANDOFF_TEMPLATES, type Assignment, type Handoff, type Policy, type Project, type ScopeRequest } from '../shared/schemas.ts';
 
 // A fence longer than any backtick run inside the text, so the prompt can never break out of its block.
 function fenced(text: string): string {
@@ -9,7 +9,7 @@ function fenced(text: string): string {
   return `${fence}text\n${text}\n${fence}`;
 }
 
-export function assignmentMarkdown(a: Assignment, project: Project | null, policies: Policy[]): string {
+export function assignmentMarkdown(a: Assignment, project: Project | null, policies: Policy[], scopeRequests: ScopeRequest[] = []): string {
   const profile = RESOURCE_PROFILE_DEFS.find((p) => p.key === a.structure.resourceProfile)!;
   const out: string[] = [
     `# Assignment: ${a.title}`,
@@ -28,13 +28,28 @@ export function assignmentMarkdown(a: Assignment, project: Project | null, polic
   for (const section of ASSIGNMENT_SECTIONS) {
     const items = a.structure.sections[section.key] ?? [];
     const line = (i: (typeof items)[number]) =>
-      `- ${i.text}${section.key === 'relevantFiles' ? (i.verified ? ' — verified in repository' : ' — NOT verified in repository') : ''}`;
+      `- ${i.text}${section.key === 'relevantFiles' ? (i.verified ? ' — verified in repository' : ' — NOT verified in repository') : ''}${i.scopeRequestId ? ` (added by approved scope-change request ${i.scopeRequestId.slice(0, 8)})` : ''}`;
     const user = items.filter((i) => i.source === 'user');
     const mc = items.filter((i) => i.source === 'mission-control');
     out.push(`## ${section.label}`);
     if (items.length === 0) out.push('_None recorded._');
     if (user.length) out.push(`**Stated by the user**\n${user.map(line).join('\n')}`);
     if (mc.length) out.push(`**Recommended by Mission Control** (not mandatory unless the user accepts)\n${mc.map(line).join('\n')}`);
+  }
+
+  out.push('## Scope-change requests');
+  if (scopeRequests.length === 0) out.push('_None raised._');
+  for (const r of scopeRequests) {
+    out.push([
+      `**${r.status.toUpperCase()}** · request ${r.id.slice(0, 8)} · raised ${r.createdAt}${r.decidedAt ? ` · decided ${r.decidedAt}` : ''}`,
+      `- Requested work: ${r.description}`,
+      `- Reason: ${r.reason}`,
+      `- Estimated cost: ${r.estimatedCost || 'not given'}`,
+      r.status === 'approved' ? `- Outcome: added to "${ASSIGNMENT_SECTIONS.find((x) => x.key === r.section)!.label}". The original prompt is unchanged.` : r.status === 'declined' ? '- Outcome: declined. This work is not part of the assignment.' : '- Outcome: awaiting the user\'s decision. This work is not part of the assignment.',
+    ].join('\n'));
+  }
+  if (a.structure.suggestions.length) {
+    out.push('## Optional improvements (not part of the assignment)', a.structure.suggestions.map((x) => `- ${x}`).join('\n'));
   }
 
   out.push(

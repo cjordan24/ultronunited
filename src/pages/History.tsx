@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { HANDOFF_TEMPLATES, type Assignment, type Handoff, type Project } from '../../shared/schemas.ts';
+import { HANDOFF_TEMPLATES, type Assignment, type AuditEntry, type Handoff, type Project } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
 import { Empty, ErrorNote, Field, ModuleHeader, useData, when } from '../ui.tsx';
 
@@ -34,7 +34,7 @@ export function History() {
     <>
       <ModuleHeader module="history" actions={!noProjects && <button className="btn primary" onClick={() => setCreating((c) => !c)}>{creating ? 'Cancel' : 'New handoff'}</button>} />
       <div className="notice">
-        Handoffs are written by hand from a fixed template. Mission Control fills in only what a linked assignment already records; it does not yet read Git history, test runs, or screenshots.
+        Handoffs are written by hand from a fixed template. Mission Control fills in only what a linked assignment already records; it does not yet read Git history, test runs, or screenshots. The audit log below records changes made in this app only.
       </div>
       <ErrorNote error={error} />
 
@@ -85,7 +85,32 @@ export function History() {
             : <Empty title="Select a handoff">Open one to edit or export it.</Empty>}
         </div>
       )}
+      <AuditLog />
     </>
+  );
+}
+
+function AuditLog() {
+  const { data: entries, error } = useData(() => get<AuditEntry[]>('/audit'));
+  return (
+    <section className="panel" style={{ marginTop: '1rem' }}>
+      <h2>Audit log</h2>
+      <p className="muted">Every change made through Mission Control: what was done, to which record, and when. Prompt text, file contents, and secrets are never logged. Showing the latest {entries?.length ?? 0}.</p>
+      <ErrorNote error={error} />
+      {entries && entries.length > 0 && (
+        <div className="scroll-x" style={{ maxHeight: '22rem', overflowY: 'auto' }}>
+          <table aria-label="Audit log">
+            <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Record</th></tr></thead>
+            <tbody>
+              {entries.map((e) => (
+                <tr key={e.id}><td>{when(e.at)}</td><td>{e.actor}</td><td className="mono">{e.action}</td><td className="mono">{e.targetId ?? ''}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {entries?.length === 0 && <p className="muted">Nothing has been changed yet.</p>}
+    </section>
   );
 }
 

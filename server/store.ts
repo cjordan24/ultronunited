@@ -2,10 +2,13 @@
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import {
-  AssignmentStructure, HANDOFF_TEMPLATES,
-  type Assignment, type AssignmentInput, type AssignmentPatch, type Handoff, type HandoffInput, type HandoffPatch,
-  type Policy, type PolicyInput, type PolicyPatch, type Project, type ProjectPatch, type SectionKey,
+  AssignmentStructure, GeneratedAgent, HANDOFF_TEMPLATES, Settings, WRITE_TOOLS,
+  type AgentDefinition, type AgentPatch, type Analysis, type AnalysisOutput, type Assignment, type AssignmentInput, type AssignmentPatch,
+  type AuditEntry, type Handoff, type HandoffInput, type HandoffPatch,
+  type Policy, type PolicyInput, type PolicyPatch, type PrepassResult, type Project, type ProjectPatch, type ScopeRequest, type ScopeRequestInput,
+  type SectionKey, type SettingsPatch, type TokenUsage,
 } from '../shared/schemas.ts';
+import { PERMANENT_AGENTS } from './agents.ts';
 import type { DB } from './db.ts';
 import { HttpError } from './http.ts';
 import { fileExistsInRepo, resolveRepoRoot, scanRepo } from './scan.ts';
@@ -140,8 +143,11 @@ function verifyFiles(db: DB, projectId: string | null, structure: AssignmentStru
   const root = projectId ? getProject(db, projectId).path : null;
   const sections = { ...structure.sections };
   for (const key of Object.keys(sections) as SectionKey[]) {
-    sections[key] = sections[key]!.map(({ text, source }) =>
-      key === 'relevantFiles' ? { text, source, verified: root ? fileExistsInRepo(root, text) : false } : { text, source });
+    sections[key] = sections[key]!.map(({ text, source, scopeRequestId }) => ({
+      text, source,
+      ...(key === 'relevantFiles' ? { verified: root ? fileExistsInRepo(root, text) : false } : {}),
+      ...(scopeRequestId ? { scopeRequestId } : {}),
+    }));
   }
   return { ...structure, sections };
 }
@@ -163,7 +169,16 @@ export function createAssignment(db: DB, input: z.infer<typeof AssignmentInput>)
 
 export function updateAssignment(db: DB, id: string, patch: z.infer<typeof AssignmentPatch>): Assignment {
   const current = getAssignment(db, id);
-  const structure = patch.structure && verifyFiles(db, current.projectId, patch.structure);
+  let structure = patch.structure && verifyFiles(db, current.projectId, patch.structure);
+  if (structure) {
+    // A scope-request reference is only kept if that request was really approved for this assignment.
+    const approved = new Set(listScopeRequests(db, id).filter((r) => r.status === 'approved').map((r) => r.id));
+    const sections = { ...structure.sections };
+    for (const key of Object.keys(sections) as SectionKey[]) {
+      sections[key] = sections[key]!.map(({ scopeRequestId, ...item }) => (scopeRequestId && approved.has(scopeRequestId) ? { ...item, scopeRequestId } : item));
+    }
+    structure = { ...structure, sections };
+  }
   applyPatch(db, 'assignments', id, { title: patch.title, structure }, { title: 'title', structure: 'structure' });
   return getAssignment(db, id);
 }
@@ -230,3 +245,152 @@ export function deleteHandoff(db: DB, id: string) {
   db.prepare('DELETE FROM handoffs WHERE id = ?').run(id);
 }
 
+
+// ====================== Phase 2 ======================
+
+// ---------- Settings ----------
+export function getSettings(db: DB): Settings {
+  const rows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[];
+  return Settings.parse(Object.fromEntries(rows.map((r) => [r.key, JSON.parse(r.value)])));
+}
+
+export function updateSettings(db: DB, patch: z.infer<typeof SettingsPatch>): Settings {
+  const upsert = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  for (const [key, value] of Object.entries(patch)) if (value !== undefined) upsert.run(key, JSON.stringify(value));
+  return getSettings(db);
+}
+
+// ---------- Analyses ----------
+const toAnalysis = (r: Row): Analysis => ({
+  id: r.id, assignmentId: r.assignment_id, kind: r.kind, model: r.model, status: r.status, error: r.error,
+  prepass: JSON.parse(r.prepass), output: r.output ? JSON.parse(r.output) : null, usage: r.usage ? JSON.parse(r.usage) : null,
+  costUsd: r.cost_usd, added: r.added, createdAt: r.created_at,
+});
+
+export function listAnalyses(db: DB, assignmentId: string): Analysis[] {
+  getAssignment(db, assignmentId);
+  return db.prepare('SELECT * FROM analyses WHERE assignment_id = ? ORDER BY created_at DESC, rowid DESC').all(assignmentId).map((r) => toAnalysis(r as Row));
+}
+
+export function recordAnalysis(db: DB, a: {
+  assignmentId: string; kind: Analysis['kind']; model: string | null; status: Analysis['status']; error: string | null;
+  prepass: PrepassResult; output: AnalysisOutput | null; usage: TokenUsage | null; costUsd: number | null; added: number;
+}): Analysis {
+  const id = randomUUID();
+  db.prepare('INSERT INTO analyses (id, assignment_id, kind, model, status, error, prepass, output, usage, cost_usd, added, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, a.assignmentId, a.kind, a.model, a.status, a.error, JSON.stringify(a.prepass), a.output && JSON.stringify(a.output), a.usage && JSON.stringify(a.usage), a.costUsd, a.added, now());
+  return toAnalysis(db.prepare('SELECT * FROM analyses WHERE id = ?').get(id) as Row);
+}
+
+// Adds analysis findings to an assignment. Everything arrives tagged `mission-control`; only the
+// user's Accept turns an item into a requirement. Text already present in a section is not repeated.
+export function mergeRecommendations(db: DB, id: string, found: Partial<Record<SectionKey, string[]>>, suggestions: string[]): number {
+  const current = getAssignment(db, id);
+  const sections = { ...current.structure.sections };
+  const clean = (t: string) => t.trim().slice(0, 2000);
+  let added = 0;
+  for (const [key, texts] of Object.entries(found) as [SectionKey, string[]][]) {
+    const items = [...(sections[key] ?? [])];
+    const seen = new Set(items.map((i) => i.text.toLowerCase()));
+    for (const text of texts.map(clean)) {
+      if (!text || seen.has(text.toLowerCase()) || items.length >= 100) continue;
+      seen.add(text.toLowerCase());
+      items.push({ text, source: 'mission-control' });
+      added++;
+    }
+    sections[key] = items;
+  }
+  const allSuggestions = [...current.structure.suggestions];
+  for (const text of suggestions.map(clean)) {
+    if (text && !allSuggestions.some((s) => s.toLowerCase() === text.toLowerCase()) && allSuggestions.length < 100) allSuggestions.push(text);
+  }
+  const structure = verifyFiles(db, current.projectId, { ...current.structure, sections, suggestions: allSuggestions });
+  applyPatch(db, 'assignments', id, { structure }, { structure: 'structure' });
+  return added;
+}
+
+// ---------- Scope-change requests ----------
+const toScopeRequest = (r: Row): ScopeRequest => ({
+  id: r.id, assignmentId: r.assignment_id, description: r.description, reason: r.reason, estimatedCost: r.estimated_cost,
+  section: r.section, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at,
+});
+
+export function listScopeRequests(db: DB, assignmentId: string): ScopeRequest[] {
+  return db.prepare('SELECT * FROM scope_requests WHERE assignment_id = ? ORDER BY created_at, rowid').all(assignmentId).map((r) => toScopeRequest(r as Row));
+}
+
+const getScopeRequest = (db: DB, id: string) => toScopeRequest(found(db.prepare('SELECT * FROM scope_requests WHERE id = ?').get(id) as Row | undefined, 'Scope-change request'));
+
+export function createScopeRequest(db: DB, assignmentId: string, input: z.infer<typeof ScopeRequestInput>): ScopeRequest {
+  getAssignment(db, assignmentId);
+  const id = randomUUID();
+  db.prepare('INSERT INTO scope_requests (id, assignment_id, description, reason, estimated_cost, section, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, assignmentId, input.description, input.reason, input.estimatedCost, input.section, now());
+  return getScopeRequest(db, id);
+}
+
+// Approval appends the work to the assignment as a user item that points back at the request.
+// The original prompt is not touched. A decision is final.
+export function decideScopeRequest(db: DB, id: string, decision: 'approved' | 'declined'): ScopeRequest {
+  const request = getScopeRequest(db, id);
+  if (request.status !== 'open') throw new HttpError(409, `This request was already ${request.status}.`);
+  db.transaction(() => {
+    db.prepare('UPDATE scope_requests SET status = ?, decided_at = ? WHERE id = ?').run(decision, now(), id);
+    if (decision === 'approved') {
+      const a = getAssignment(db, request.assignmentId);
+      const items = [...(a.structure.sections[request.section] ?? []), { text: request.description, source: 'user' as const, scopeRequestId: id }];
+      const structure = verifyFiles(db, a.projectId, { ...a.structure, sections: { ...a.structure.sections, [request.section]: items } });
+      applyPatch(db, 'assignments', a.id, { structure }, { structure: 'structure' });
+    }
+  })();
+  return getScopeRequest(db, id);
+}
+
+// ---------- Permanent agents (editable) ----------
+export function listAgents(db: DB): (AgentDefinition & { edited: boolean })[] {
+  return (db.prepare('SELECT * FROM agents ORDER BY sort_order').all() as Row[]).map((r) => ({ ...JSON.parse(r.definition), edited: !!r.edited }));
+}
+
+export function getAgent(db: DB, id: string): AgentDefinition & { edited: boolean } {
+  return found(listAgents(db).find((a) => a.id === id), 'Agent');
+}
+
+export function updateAgent(db: DB, id: string, patch: z.infer<typeof AgentPatch>): AgentDefinition {
+  const { edited: _edited, ...current } = getAgent(db, id);
+  const next: AgentDefinition = { ...current, ...patch };
+  // Supervisors review and report. They can never hold a tool that changes project files.
+  const forbidden = next.readOnly ? next.tools.filter((t) => (WRITE_TOOLS as readonly string[]).includes(t)) : [];
+  if (forbidden.length) throw new HttpError(400, `${next.title} is a supervisor and cannot be given ${forbidden.join(' or ')}.`);
+  db.prepare('UPDATE agents SET definition = ?, edited = 1, updated_at = ? WHERE id = ?').run(JSON.stringify(next), now(), id);
+  return getAgent(db, id);
+}
+
+export function resetAgent(db: DB, id: string): AgentDefinition {
+  getAgent(db, id);
+  const original = found(PERMANENT_AGENTS.find((a) => a.id === id), 'Built-in definition');
+  db.prepare('UPDATE agents SET definition = ?, edited = 0, updated_at = ? WHERE id = ?').run(JSON.stringify(original), now(), id);
+  return getAgent(db, id);
+}
+
+// ---------- Model-generated specialists ----------
+export function listGeneratedAgents(db: DB, assignmentId: string): GeneratedAgent[] {
+  return (db.prepare('SELECT definition FROM generated_agents WHERE assignment_id = ? ORDER BY created_at, rowid').all(assignmentId) as Row[]).map((r) => GeneratedAgent.parse(JSON.parse(r.definition)));
+}
+
+export function saveGeneratedAgent(db: DB, assignmentId: string, agent: GeneratedAgent) {
+  db.prepare('INSERT INTO generated_agents (id, assignment_id, definition, created_at) VALUES (?, ?, ?, ?)').run(agent.id, assignmentId, JSON.stringify(agent), now());
+}
+
+export function deleteGeneratedAgent(db: DB, assignmentId: string, agentId: string) {
+  const done = db.prepare('DELETE FROM generated_agents WHERE id = ? AND assignment_id = ?').run(agentId, assignmentId);
+  if (done.changes === 0) throw new HttpError(404, 'Specialist not found.');
+}
+
+// ---------- Audit log ----------
+export function audit(db: DB, actor: AuditEntry['actor'], action: string, targetId: string | null) {
+  db.prepare('INSERT INTO audit_log (at, actor, action, target_id) VALUES (?, ?, ?, ?)').run(now(), actor, action, targetId);
+}
+
+export function listAudit(db: DB, limit = 200): AuditEntry[] {
+  return (db.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT ?').all(limit) as Row[]).map((r) => ({ id: r.id, at: r.at, actor: r.actor, action: r.action, targetId: r.target_id }));
+}

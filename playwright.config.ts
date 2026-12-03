@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   webServer: {
-    command: `rm -rf .e2e-data && MC_DATA_DIR=.e2e-data MC_PORT=${PORT} npx tsx server/index.ts`,
+    command: `rm -rf .e2e-data && ANTHROPIC_API_KEY= MC_DATA_DIR=.e2e-data MC_PORT=${PORT} npx tsx server/index.ts`,
     url: `http://127.0.0.1:${PORT}/api/meta`,
     reuseExistingServer: false,
   },

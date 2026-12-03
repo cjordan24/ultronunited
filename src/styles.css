@@ -95,7 +95,9 @@ pre { background: var(--sunken); border: 1px solid var(--border); border-radius:
 .items { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.3rem; }
 .items li { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
 .items li > span:first-child { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-.section { padding: 0.8rem 0; border-top: 1px solid var(--border); }
+.section, .subsection { padding: 0.8rem 0; border-top: 1px solid var(--border); }
+fieldset.field { border: 0; padding: 0; margin: 0 0 0.8rem; min-width: 0; }
+fieldset.field label { white-space: nowrap; }
 .rule { padding: 0.7rem 0; border-top: 1px solid var(--border); }
 .rule:first-of-type { border-top: 0; }
 .rule.off .rule-text { color: var(--muted); text-decoration: line-through; }

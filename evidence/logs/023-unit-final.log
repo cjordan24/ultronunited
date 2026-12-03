@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ✓ tests/unit/api.test.ts (19 tests) 464ms
+ ✓ tests/unit/phase2.test.ts (17 tests) 888ms
+
+ Test Files  2 passed (2)
+      Tests  36 passed (36)
+   Start at  10:21:21
+   Duration  1.91s (transform 239ms, setup 0ms, collect 973ms, tests 1.35s, environment 0ms, prepare 195ms)
+

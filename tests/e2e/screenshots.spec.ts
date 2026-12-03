@@ -2,12 +2,12 @@
 // Runs once per viewport project (desktop dark, mobile light).
 import { expect, test } from '@playwright/test';
 
-const OUT = 'evidence/screenshots/phase1';
+const OUT = 'evidence/screenshots/phase2';
 
-const MODULES: { key: string; heading: string; open?: RegExp }[] = [
+const MODULES: { key: string; heading: string; open?: RegExp; assignment?: string }[] = [
   { key: 'projects', heading: 'Projects', open: /Mission Control/ },
-  { key: 'prompt-lab', heading: 'Prompt Lab', open: /CSV export/ },
-  { key: 'agent-hq', heading: 'Agent HQ' },
+  { key: 'prompt-lab', heading: 'Prompt Lab', open: /Release export/ },
+  { key: 'agent-hq', heading: 'Agent HQ', assignment: 'Release export' },
   { key: 'mission-monitor', heading: 'Mission Monitor' },
   { key: 'history', heading: 'History', open: /CSV export: final/ },
   { key: 'policies', heading: 'Rules & Policies' },
@@ -18,6 +18,10 @@ for (const m of MODULES) {
     await page.goto(`/#/${m.key}`);
     await expect(page.getByRole('heading', { level: 1, name: m.heading })).toBeVisible();
     if (m.open) await page.locator('.list').getByRole('button', { name: m.open }).click();
+    if (m.assignment) {
+      await page.getByLabel('Assignment').selectOption({ label: m.assignment });
+      await page.getByTestId('team').locator('details summary').first().click();
+    }
     await page.waitForLoadState('networkidle');
 
     // No horizontal overflow at this viewport.

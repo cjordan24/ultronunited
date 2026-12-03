@@ -1,0 +1,4 @@
+process 1 (pid 33616): registered project 224b2d24-143e-4bd5-b7b4-d058ee3736ba
+process 1: stopped
+process 2 (pid 33673): projects=1 sameId=true constitutionRules=17
+PASS: data persisted across a process restart

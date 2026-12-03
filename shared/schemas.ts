@@ -124,6 +124,7 @@ export const AssignmentItem = z.object({
   text: text(2000).min(1),
   source: z.enum(['user', 'mission-control']),
   verified: z.boolean().optional(), // relevantFiles only; set by the server, never by the client
+  scopeRequestId: z.string().optional(), // set by the server when an approved scope-change request added the item
 });
 export type AssignmentItem = z.infer<typeof AssignmentItem>;
 
@@ -131,6 +132,8 @@ export const AssignmentStructure = z.object({
   intent: text(4000).default(''),
   resourceProfile: z.enum(RESOURCE_PROFILES).default('balanced'),
   sections: z.partialRecord(z.enum(SECTION_KEYS), z.array(AssignmentItem).max(100)).default({}),
+  // Optional improvements proposed by analysis. Kept apart from the sections so they are never mistaken for tasks.
+  suggestions: z.array(text(2000).min(1)).max(100).default([]),
 });
 export type AssignmentStructure = z.infer<typeof AssignmentStructure>;
 
@@ -207,3 +210,144 @@ export interface Handoff {
   createdAt: string;
   updatedAt: string;
 }
+
+// ====================== Phase 2 ======================
+
+// ---------- Analysis (pre-pass and LLM) ----------
+// Only these two models can be chosen for analysis. Prices are list prices in USD per million
+// tokens as published on 2026-11-03; costs shown in the UI are computed from them.
+export const ANALYSIS_MODELS = [
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', inputPerMTok: 2, outputPerMTok: 10, note: 'More thorough.' },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', inputPerMTok: 0.1, outputPerMTok: 0.5, note: 'About 20 times cheaper. Prompts over 100,000 tokens are billed at $0.50 / $2.50.' },
+] as const;
+export const PRICES_AS_OF = '2026-11-03';
+export type AnalysisModelId = (typeof ANALYSIS_MODELS)[number]['id'];
+const MODEL_IDS = ANALYSIS_MODELS.map((m) => m.id) as [AnalysisModelId, ...AnalysisModelId[]];
+
+export const Settings = z.object({
+  defaultModel: z.enum(MODEL_IDS).default('claude-sonnet-5-5'),
+  capUsd: z.number().min(0.01).max(10).default(1), // hard ceiling for one model call
+});
+export type Settings = z.infer<typeof Settings>;
+export const SettingsPatch = Settings.partial().strict();
+
+export const AnalyseInput = z.object({
+  mode: z.enum(['prepass', 'llm']),
+  model: z.enum(MODEL_IDS).optional(), // llm only; defaults to the saved setting
+}).strict();
+
+// What the model must return. Section values are plain strings; Mission Control adds provenance itself.
+export const AnalysisOutput = z.object({
+  intent: z.string(),
+  sections: z.object(Object.fromEntries(SECTION_KEYS.map((k) => [k, z.array(z.string())])) as Record<SectionKey, z.ZodArray<z.ZodString>>),
+  suggestions: z.array(z.string()), // optional improvements; never placed in tasks
+});
+export type AnalysisOutput = z.infer<typeof AnalysisOutput>;
+
+export interface PrepassResult {
+  files: { path: string; exists: boolean }[]; // candidate paths found in the prompt
+  identifiers: { name: string; files: string[] }[]; // code identifiers found in the prompt and where they occur
+  flags: { phrase: string; category: string; condition: string }[]; // approval-sensitive wording
+  context: {
+    commands: { name: string; command: string }[];
+    testingFrameworks: string[];
+    knownFailures: string;
+    designConventions: string;
+    architectureSummary: string;
+    rules: string[];
+  } | null; // null when the assignment has no project
+}
+
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadInputTokens: number;
+  cacheCreationInputTokens: number;
+}
+
+export interface Analysis {
+  id: string;
+  assignmentId: string;
+  kind: 'prepass' | 'llm' | 'specialist'; // specialist = a model call made by the Agent Factory
+  model: string | null; // the model the API reported, llm only
+  status: 'ok' | 'failed';
+  error: string | null;
+  prepass: PrepassResult;
+  output: AnalysisOutput | null; // llm only, after validation
+  usage: TokenUsage | null; // exactly what the API reported; null when no call completed
+  costUsd: number | null; // usage x list price; null when there is no reported usage
+  added: number; // items merged into the assignment as Mission Control recommendations
+  createdAt: string;
+}
+
+// ---------- Scope-change requests ----------
+export const ScopeRequestInput = z.object({
+  description: text(2000).min(1), // becomes the item text if approved
+  reason: text(2000).min(1),
+  estimatedCost: text(200).default(''), // free text: the requester's own estimate
+  section: z.enum(SECTION_KEYS).default('tasks'),
+}).strict();
+export const ScopeDecision = z.object({ decision: z.enum(['approved', 'declined']) }).strict();
+
+export interface ScopeRequest {
+  id: string;
+  assignmentId: string;
+  description: string;
+  reason: string;
+  estimatedCost: string;
+  section: SectionKey;
+  status: 'open' | 'approved' | 'declined';
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+// ---------- Editable permanent agents ----------
+export const AGENT_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch'] as const;
+export const WRITE_TOOLS = ['Edit', 'Write'] as const;
+const lines = z.array(text(400).min(1)).min(1).max(20);
+export const AgentPatch = z.object({
+  description: text(600).min(1),
+  purpose: text(600).min(1),
+  model: z.enum(['haiku', 'sonnet', 'opus', 'inherit']),
+  tools: z.array(z.enum(AGENT_TOOLS)).min(1).refine((t) => new Set(t).size === t.length, 'Tools must not repeat.'),
+  activation: lines, responsibilities: lines, exclusions: lines, reportFormat: lines, completionCriteria: lines,
+}).partial().strict();
+
+// ---------- Dynamic Agent Factory ----------
+export const GeneratedAgent = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]{1,62}$/),
+  role: text(120).min(1),
+  objective: text(1000).min(1),
+  projectContext: text(4000),
+  taskBoundaries: z.array(text(2000)).max(100),
+  tools: z.array(z.enum(AGENT_TOOLS)).min(1),
+  files: z.array(text(1000)).max(100),
+  prohibited: z.array(text(2000)).max(100),
+  deliverables: z.array(text(2000)).max(50),
+  acceptanceCriteria: z.array(text(2000)).max(100),
+  model: z.enum(['haiku', 'sonnet', 'opus', 'inherit']),
+  maxBudget: text(200), // advisory wording from the resource profile; nothing enforces it yet
+  dependencies: z.array(text(2000)).max(100),
+  justification: text(1000).min(1),
+  origin: z.enum(['template', 'model']),
+});
+export type GeneratedAgent = z.infer<typeof GeneratedAgent>;
+
+// What the model returns when asked for a specialist no template covers.
+export const SpecialistOutput = z.object({
+  role: z.string(), objective: z.string(), justification: z.string(),
+  deliverables: z.array(z.string()), needsShell: z.boolean(),
+});
+
+export interface Team {
+  assignmentId: string;
+  permanent: { agentId: string; title: string; reason: string }[];
+  specialists: GeneratedAgent[];
+  declined: { role: string; coveredBy: string; reason: string }[];
+  uncovered: string[]; // tasks no template matched and no model specialist covers
+  maxAgents: number;
+  note: string;
+}
+
+// ---------- Audit log ----------
+export interface AuditEntry { id: number; at: string; actor: 'user' | 'mission-control'; action: string; targetId: string | null }

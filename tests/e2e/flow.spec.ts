@@ -1,4 +1,5 @@
-// Walks the Phase 1 acceptance criteria through the real UI, in order, against a real server.
+// Walks the Phase 1 and Phase 2 acceptance criteria through the real UI, in order, against a real server.
+// The server runs with no API key, so every Phase 2 step here uses the deterministic path.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -145,4 +146,120 @@ test('create a handoff from the template and export it', async ({ page }) => {
   const md = readFileSync(await download.path(), 'utf8');
   expect(md).toContain('## Incomplete work\n\nNot started.');
   expect(md).toContain('## Test results\n\n_Not recorded._');
+});
+
+// ---------- Phase 2 ----------
+const P2_PROMPT = 'Add a CSV export button to the reports page, wired up in server/app.ts and server/nope.ts. Then deploy it.';
+
+test('analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted', async ({ page }) => {
+  await page.goto('/#/prompt-lab');
+  await page.getByRole('button', { name: 'New assignment' }).click();
+  await page.getByLabel('Title').fill('Release export');
+  await page.getByLabel('Project').selectOption({ label: 'Mission Control' });
+  await page.getByLabel('Original prompt').fill(P2_PROMPT);
+  await page.getByRole('button', { name: 'Save prompt and start structuring' }).click();
+
+  await expect(page.getByText('No API key is configured')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Analyse with model' })).toBeDisabled();
+  await expect(page.getByLabel('Model', { exact: true }).locator('option')).toHaveText([/^Sonnet 5\.5: about \$.+ \(default\)$/, /^Haiku 5\.5: about \$/]);
+
+  await page.getByRole('button', { name: 'Run pre-pass (no model)' }).click();
+  await expect(page.getByTestId('analysis-status')).toHaveText('Pre-pass finished: 2 recommendations added.');
+  const findings = page.locator('.section', { hasText: 'Latest pre-pass findings' });
+  await expect(findings.getByText('Found in repository', { exact: true })).toHaveCount(1);
+  await expect(findings.getByText('Not found in repository', { exact: true })).toHaveCount(1);
+  await expect(findings).toContainText('“deploy”: Ask before deploying or releasing anything.');
+  const runs = page.locator('.section', { hasText: 'Analysis runs' });
+  await expect(runs.getByRole('row')).toHaveCount(2);
+  await expect(runs).toContainText('No model call');
+
+  // The verified file is a recommendation, not a requirement, until it is accepted.
+  const files = page.locator('.section', { hasText: 'Relevant source files' }).first();
+  await expect(files.locator('li')).toHaveCount(1);
+  await expect(files.locator('li')).toContainText('server/app.ts');
+  await expect(files.locator('.badge.mc')).toHaveCount(1);
+  await files.getByRole('button', { name: 'Accept' }).click();
+  await expect(files.locator('.badge.user')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Run pre-pass (no model)' })).toBeDisabled(); // unsaved edits come first
+
+  for (const task of ['Add a CSV export button to the reports page', 'Run the regression tests']) {
+    await page.getByLabel('Add to Proposed implementation tasks').fill(task);
+    await page.getByLabel('Add to Proposed implementation tasks').press('Enter');
+  }
+  await page.getByRole('button', { name: 'Save assignment' }).click();
+  await expect(page.getByRole('status')).toHaveText('Saved.');
+  expect(await page.locator('pre[aria-label="Original prompt"]').textContent()).toBe(P2_PROMPT);
+});
+
+test('raise, approve, and decline scope-change requests, with each outcome in the export', async ({ page }) => {
+  await page.goto('/#/prompt-lab');
+  await page.locator('.list').getByRole('button', { name: /Release export/ }).click();
+  const panel = page.locator('.panel', { hasText: 'Scope-change requests' });
+  await expect(panel.getByText('No requests raised.')).toBeVisible();
+
+  for (const [work, reason] of [['Add an Excel export too', 'Finance asked for it'], ['Redesign the reports page', 'It looks dated']]) {
+    await panel.getByLabel('Requested work').fill(work);
+    await panel.getByLabel('Reason').fill(reason);
+    await panel.getByRole('button', { name: 'Raise request' }).click();
+    await expect(panel.locator('li', { hasText: work })).toContainText('Awaiting decision');
+  }
+  await panel.locator('li', { hasText: 'Add an Excel export too' }).getByRole('button', { name: 'Approve' }).click();
+  await panel.locator('li', { hasText: 'Redesign the reports page' }).getByRole('button', { name: 'Decline' }).click();
+  await expect(panel.locator('li', { hasText: 'Add an Excel export too' })).toContainText('Approved');
+  await expect(panel.locator('li', { hasText: 'Redesign the reports page' })).toContainText('Declined');
+
+  const tasks = page.locator('.section', { hasText: 'Proposed implementation tasks' }).first();
+  await expect(tasks.locator('li', { hasText: 'Add an Excel export too' }).getByText('Scope request')).toBeVisible();
+  await expect(tasks).not.toContainText('Redesign the reports page');
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download Markdown' }).click()]);
+  const md = readFileSync(await download.path(), 'utf8');
+  expect(md).toContain(P2_PROMPT);
+  expect(md).toMatch(/- Add an Excel export too \(added by approved scope-change request [0-9a-f]{8}\)/);
+  expect(md).toMatch(/\*\*APPROVED\*\* · request/);
+  expect(md).toMatch(/\*\*DECLINED\*\* · request[^\n]*\n- Requested work: Redesign the reports page/);
+});
+
+test('agent factory builds a justified team and declines a duplicate of a permanent agent', async ({ page }) => {
+  await page.goto('/#/agent-hq');
+  await page.getByLabel('Assignment').selectOption({ label: 'Release export' });
+  const team = page.getByTestId('team');
+  // The CSV button is front-end work; the Excel export approved through a scope request is server-side work.
+  await expect(team.locator('details summary')).toContainText([/Frontend Implementer/, /Backend Implementer/]);
+  await team.locator('details summary').first().click();
+  await expect(team.locator('details').first()).toContainText('1 task matches the Frontend Implementer template');
+  await team.locator('details summary').nth(1).click();
+  await expect(team.locator('details').nth(1)).toContainText('Add an Excel export too');
+  await expect(team.getByRole('list', { name: 'Specialists not created' })).toContainText('Test Runner: "Run the regression tests" is already a responsibility of the Regression Controller');
+  await expect(team.getByRole('list', { name: 'Team: standing agents' })).toContainText('Regression Controller');
+
+  const [spec] = await Promise.all([page.waitForEvent('download'), team.getByRole('link', { name: /^Download frontend-implementer-[0-9a-f]{8}\.md$/ }).click()]);
+  expect(readFileSync(await spec.path(), 'utf8')).toMatch(/^---\nname: frontend-implementer-[0-9a-f]{8}\n/);
+  const [deploy] = await Promise.all([page.waitForEvent('download'), team.getByRole('link', { name: 'Download Subagent Deployment Instructions' }).click()]);
+  const text = readFileSync(await deploy.path(), 'utf8');
+  expect(text).toMatch(/^## Subagent Deployment Instructions\n/);
+  expect(text).toContain('nothing has been launched');
+  expect(text).toContain('- Test Runner: ');
+});
+
+test('edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log', async ({ page }) => {
+  await page.goto('/#/agent-hq');
+  await page.getByRole('list', { name: 'Permanent agents' }).getByRole('button', { name: /Scope Controller/ }).click();
+  await page.getByRole('button', { name: 'Edit agent' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Edit', exact: true })).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: 'Write', exact: true })).toBeDisabled();
+  await page.getByLabel('Description').fill('Rules on whether a change is inside the approved assignment.');
+  await page.getByRole('button', { name: 'Save agent' }).click();
+  await expect(page.getByLabel('Agent Markdown export')).toContainText('description: "Rules on whether a change is inside the approved assignment."');
+
+  await page.reload();
+  await page.getByRole('list', { name: 'Permanent agents' }).getByRole('button', { name: /Scope Controller/ }).click();
+  await expect(page.locator('.panel .badge.user', { hasText: 'Edited' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit agent' })).toBeVisible();
+
+  await page.goto('/#/history');
+  const log = page.getByRole('table', { name: 'Audit log' });
+  await expect(log).toContainText('PATCH /api/agents/scope-controller');
+  await expect(log).toContainText('POST /api/scope-requests/:id/decide');
+  await expect(log).not.toContainText('CSV export button'); // no prompt text in the log
 });

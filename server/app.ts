@@ -4,8 +4,14 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, normalize, resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { CURRENT_PHASE, EXECUTION_STATES, FEATURES, MODULES, RESOURCE_PROFILE_DEFS, ROADMAP } from '../shared/features.ts';
-import { AssignmentInput, AssignmentPatch, HandoffInput, HandoffPatch, PolicyInput, PolicyPatch, ProjectInput, ProjectPatch } from '../shared/schemas.ts';
-import { agentManifest, agentMarkdown, PERMANENT_AGENTS } from './agents.ts';
+import {
+  AgentPatch, AnalyseInput, ANALYSIS_MODELS, AssignmentInput, AssignmentPatch, HandoffInput, HandoffPatch, PolicyInput, PolicyPatch,
+  PRICES_AS_OF, ProjectInput, ProjectPatch, ScopeDecision, ScopeRequestInput, SettingsPatch,
+} from '../shared/schemas.ts';
+import { agentManifest, agentMarkdown } from './agents.ts';
+import { analyse, estimates, generateSpecialist, teamFor } from './analysis.ts';
+import { deploymentInstructions, specialistMarkdown, teamManifest } from './factory.ts';
+import { anthropicClient, type LlmClient } from './llm.ts';
 import { openDb, type DB } from './db.ts';
 import { HttpError } from './http.ts';
 import { assignmentMarkdown, handoffMarkdown } from './render.ts';
@@ -13,13 +19,14 @@ import * as store from './store.ts';
 
 interface Ctx {
   db: DB;
+  llm: LlmClient | null;
   params: string[];
   query: URLSearchParams;
   body: unknown;
 }
 // A handler returns JSON-serialisable data, or a file to send as text.
 type Result = unknown | { file: string; type: string; content: string };
-type Route = [method: string, pattern: RegExp, handler: (c: Ctx) => Result];
+type Route = [method: string, pattern: RegExp, handler: (c: Ctx) => Result | Promise<Result>];
 
 const file = (name: string, type: string, content: string) => ({ file: name, type, content });
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'export';
@@ -27,7 +34,7 @@ const ID = '([0-9a-f-]{36})';
 
 const routes: Route[] = [
   ['GET', /^\/api\/meta$/, () => ({
-    version: '0.1.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
+    version: '0.2.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
     executionStates: EXECUTION_STATES, resourceProfiles: RESOURCE_PROFILE_DEFS,
   })],
 
@@ -44,14 +51,48 @@ const routes: Route[] = [
   ['PATCH', /^\/api\/policies\/([\w-]{1,64})$/, ({ db, params, body }) => store.updatePolicy(db, params[0], PolicyPatch.parse(body))],
   ['DELETE', /^\/api\/policies\/([\w-]{1,64})$/, ({ db, params }) => store.deletePolicy(db, params[0])],
 
-  ['GET', /^\/api\/agents$/, () => PERMANENT_AGENTS],
-  ['GET', /^\/api\/agents\/manifest\.json$/, () =>
-    file('codestar-agents.manifest.json', 'application/json', JSON.stringify(agentManifest(PERMANENT_AGENTS), null, 2) + '\n')],
-  ['GET', /^\/api\/agents\/([a-z-]{1,64})\.md$/, ({ params }) => {
-    const agent = PERMANENT_AGENTS.find((a) => a.id === params[0]);
-    if (!agent) throw new HttpError(404, 'Agent not found.');
+  ['GET', /^\/api\/agents$/, ({ db }) => store.listAgents(db)],
+  ['GET', /^\/api\/agents\/manifest\.json$/, ({ db }) =>
+    file('codestar-agents.manifest.json', 'application/json', JSON.stringify(agentManifest(store.listAgents(db)), null, 2) + '\n')],
+  ['GET', /^\/api\/agents\/([a-z-]{1,64})\.md$/, ({ db, params }) => {
+    const agent = store.getAgent(db, params[0]);
     return file(`${agent.id}.md`, 'text/markdown', agentMarkdown(agent));
   }],
+  ['PATCH', /^\/api\/agents\/([a-z-]{1,64})$/, ({ db, params, body }) => store.updateAgent(db, params[0], AgentPatch.parse(body))],
+  ['POST', /^\/api\/agents\/([a-z-]{1,64})\/reset$/, ({ db, params }) => store.resetAgent(db, params[0])],
+
+  ['GET', /^\/api\/settings$/, ({ db, llm }) => ({ settings: store.getSettings(db), llmConfigured: !!llm, models: ANALYSIS_MODELS, pricesAsOf: PRICES_AS_OF })],
+  ['PATCH', /^\/api\/settings$/, ({ db, body }) => store.updateSettings(db, SettingsPatch.parse(body))],
+  ['GET', /^\/api\/audit$/, ({ db }) => store.listAudit(db)],
+
+  ['GET', new RegExp(`^/api/assignments/${ID}/analyses$`), ({ db, params }) => store.listAnalyses(db, params[0])],
+  ['GET', new RegExp(`^/api/assignments/${ID}/analysis-estimate$`), ({ db, params }) => estimates(db, params[0])],
+  ['POST', new RegExp(`^/api/assignments/${ID}/analyse$`), ({ db, llm, params, body }) => {
+    const input = AnalyseInput.parse(body);
+    return analyse(db, llm, params[0], input.mode, input.model);
+  }],
+  ['GET', new RegExp(`^/api/assignments/${ID}/scope-requests$`), ({ db, params }) => { store.getAssignment(db, params[0]); return store.listScopeRequests(db, params[0]); }],
+  ['POST', new RegExp(`^/api/assignments/${ID}/scope-requests$`), ({ db, params, body }) => store.createScopeRequest(db, params[0], ScopeRequestInput.parse(body))],
+  ['POST', new RegExp(`^/api/scope-requests/${ID}/decide$`), ({ db, params, body }) => store.decideScopeRequest(db, params[0], ScopeDecision.parse(body).decision)],
+
+  ['GET', new RegExp(`^/api/assignments/${ID}/team$`), ({ db, params }) => teamFor(db, params[0]).team],
+  ['GET', new RegExp(`^/api/assignments/${ID}/team/manifest\\.json$`), ({ db, params }) => {
+    const { assignment, team } = teamFor(db, params[0]);
+    return file(`team-${slug(assignment.title)}.manifest.json`, 'application/json', JSON.stringify(teamManifest(team, assignment.title), null, 2) + '\n');
+  }],
+  ['GET', new RegExp(`^/api/assignments/${ID}/team/deployment\\.md$`), ({ db, params }) => {
+    const { assignment, team } = teamFor(db, params[0]);
+    return file(`deployment-${slug(assignment.title)}.md`, 'text/markdown', deploymentInstructions(team, assignment.title));
+  }],
+  ['GET', new RegExp(`^/api/assignments/${ID}/team/agents/([a-z][a-z0-9-]{1,62})\\.md$`), ({ db, params }) => {
+    const { assignment, team } = teamFor(db, params[0]);
+    const agent = team.specialists.find((s) => s.id === params[1]);
+    if (!agent) throw new HttpError(404, 'Specialist not found.');
+    return file(`${agent.id}.md`, 'text/markdown', specialistMarkdown(agent, assignment.title));
+  }],
+  ['POST', new RegExp(`^/api/assignments/${ID}/team/specialist$`), ({ db, llm, params, body }) =>
+    generateSpecialist(db, llm, params[0], AnalyseInput.pick({ model: true }).parse(body).model)],
+  ['DELETE', new RegExp(`^/api/assignments/${ID}/team/specialist/([a-z][a-z0-9-]{1,62})$`), ({ db, params }) => store.deleteGeneratedAgent(db, params[0], params[1])],
 
   ['GET', /^\/api\/assignments$/, ({ db }) => store.listAssignments(db)],
   ['POST', /^\/api\/assignments$/, ({ db, body }) => store.createAssignment(db, AssignmentInput.parse(body))],
@@ -63,11 +104,13 @@ const routes: Route[] = [
     const project = a.projectId ? store.getProject(db, a.projectId) : null;
     const policies = store.activePolicies(db, a.projectId);
     const name = `assignment-${slug(a.title)}`;
-    if (params[1] === 'md') return file(`${name}.md`, 'text/markdown', assignmentMarkdown(a, project, policies));
+    const scopeRequests = store.listScopeRequests(db, a.id);
+    if (params[1] === 'md') return file(`${name}.md`, 'text/markdown', assignmentMarkdown(a, project, policies, scopeRequests));
     const payload = {
       generator: 'CodeStar Mission Control', format: 'codestar-assignment/1',
       note: 'Defines work only. Nothing in this file shows that work, agents, or tests have been run.',
       assignment: a,
+      scopeRequests,
       project: project && { id: project.id, name: project.name, path: project.path },
       standingRules: policies.map((p) => ({ id: p.id, scope: p.scope, rule: p.rule })),
     };
@@ -130,8 +173,10 @@ function serveStatic(staticDir: string, pathname: string, res: ServerResponse) {
   createReadStream(target).pipe(res);
 }
 
-export function createApp(options: { dbFile: string; staticDir?: string }): { server: Server; db: DB } {
+// `llm` is the model client. Left undefined, it is built from ANTHROPIC_API_KEY (null when there is no key).
+export function createApp(options: { dbFile: string; staticDir?: string; llm?: LlmClient | null }): { server: Server; db: DB } {
   const db = openDb(options.dbFile);
+  const llm = options.llm === undefined ? anthropicClient() : options.llm;
 
   const server = createServer(async (req, res) => {
     try {
@@ -154,7 +199,12 @@ export function createApp(options: { dbFile: string; staticDir?: string }): { se
         const match = method === routeMethod && pattern.exec(url.pathname);
         if (!match) continue;
         const body = method === 'POST' || method === 'PATCH' ? await readJson(req) : undefined;
-        const result = handler({ db, params: match.slice(1), query: url.searchParams, body }) as any;
+        const result = (await handler({ db, llm, params: match.slice(1), query: url.searchParams, body })) as any;
+        // Every change is logged by what it was and which record it touched. Bodies are never logged.
+        if (method !== 'GET') {
+          const action = `${method} ${url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')}`;
+          store.audit(db, 'user', action, match[1] ?? (typeof result?.id === 'string' ? result.id : null));
+        }
         if (result && typeof result.file === 'string' && typeof result.content === 'string') {
           const disposition = url.searchParams.has('download') ? { 'Content-Disposition': `attachment; filename="${result.file}"` } : undefined;
           return send(res, 200, result.type, result.content, disposition);

@@ -1,0 +1,46 @@
+
+Running 23 tests using 1 worker
+
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:11:1 › six navigation areas, each stating what is implemented and planned (890ms)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:22:1 › Mission Monitor shows no fabricated activity (226ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:29:1 › register a project, edit it, and reopen it after a reload (830ms)
+  ✓   4 [flow] › tests/e2e/flow.spec.ts:57:1 › view and edit global and project-specific policies (601ms)
+  ✓   5 [flow] › tests/e2e/flow.spec.ts:79:1 › inspect and export permanent agents (414ms)
+  ✘   6 [flow] › tests/e2e/flow.spec.ts:93:1 › enter a prompt, structure it, and export the assignment with the original preserved (444ms)
+  -   7 [flow] › tests/e2e/flow.spec.ts:131:1 › create a handoff from the template and export it
+  -   8 [flow] › tests/e2e/flow.spec.ts:154:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted
+  -   9 [flow] › tests/e2e/flow.spec.ts:194:1 › raise, approve, and decline scope-change requests, with each outcome in the export
+  -  10 [flow] › tests/e2e/flow.spec.ts:223:1 › agent factory builds a justified team and declines a duplicate of a permanent agent
+  -  11 [flow] › tests/e2e/flow.spec.ts:243:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log
+
+
+  1) [flow] › tests/e2e/flow.spec.ts:93:1 › enter a prompt, structure it, and export the assignment with the original preserved 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: locator('.section').filter({ hasText: 'Conditions requiring user approval' })
+    Expected substring: "Do not add an npm dependency without approval."
+    Error: strict mode violation: locator('.section').filter({ hasText: 'Conditions requiring user approval' }) resolved to 2 elements:
+        1) <div class="section">…</div> aka getByText('Conditions requiring user approvalRequire user approval before any significant')
+        2) <form class="section">…</form> aka getByText('Raise a requestRequested')
+
+    Call log:
+      - Expect "toContainText" locator('.section').filter({ hasText: 'Conditions requiring user approval' }) with timeout 5000ms
+      - waiting for locator('.section').filter({ hasText: 'Conditions requiring user approval' })
+
+
+      104 |   const approvals = page.locator('.section', { hasText: 'Conditions requiring user approval' });
+      105 |   await expect(approvals.locator('.badge.mc')).toHaveCount(3);
+    > 106 |   await expect(approvals).toContainText('Do not add an npm dependency without approval.');
+          |                           ^
+      107 |
+      108 |   await page.getByLabel('Original user intent').fill('Let users download report data as CSV.');
+      109 |   await page.getByLabel('Add to Explicit objectives').fill('Add a CSV export button to the reports page');
+        at /Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/flow.spec.ts:106:27
+
+    Error Context: test-results/flow-enter-a-prompt-struct-c7f45-with-the-original-preserved-flow/error-context.md
+
+  1 failed
+    [flow] › tests/e2e/flow.spec.ts:93:1 › enter a prompt, structure it, and export the assignment with the original preserved 
+  17 did not run
+  5 passed (6.7s)

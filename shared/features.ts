@@ -28,7 +28,7 @@ export const ROADMAP: { phase: Feature['phase']; title: string }[] = [
   { phase: 6, title: 'Advanced Multi-Agent Orchestration' },
 ];
 
-export const CURRENT_PHASE = 1;
+export const CURRENT_PHASE = 2;
 
 const f = (module: ModuleKey, phase: Feature['phase'], name: string): Feature => ({
   module,
@@ -44,16 +44,18 @@ export const FEATURES: Feature[] = [
   f('projects', 4, 'Feature inventory and duplicate/obsolete implementation detection'),
 
   f('prompt-lab', 1, 'Original prompt preserved byte-for-byte and immutable'),
-  f('prompt-lab', 1, 'Manually structured assignment with user vs. Mission Control provenance on every item'),
+  f('prompt-lab', 1, 'Structured assignment with user vs. Mission Control provenance on every item'),
   f('prompt-lab', 1, 'Relevant-file verification against the repository'),
   f('prompt-lab', 1, 'Markdown and JSON assignment export'),
-  f('prompt-lab', 2, 'Automatic prompt analysis (LLM-assisted, deterministic where possible)'),
+  f('prompt-lab', 2, 'Deterministic pre-pass: file paths, identifiers, project context, approval-sensitive wording (no model needed)'),
+  f('prompt-lab', 2, 'Model analysis with a Sonnet 5.5 / Haiku 5.5 switch, a hard spending cap, and reported token usage (needs ANTHROPIC_API_KEY)'),
   f('prompt-lab', 2, 'Scope-change requests for work beyond the approved assignment'),
-  f('prompt-lab', 2, 'Subagent Deployment Instructions export'),
 
   f('agent-hq', 1, 'Nine permanent agent definitions: inspect and export (Markdown agent file, JSON manifest)'),
   f('agent-hq', 2, 'Dynamic Agent Factory: smallest-team temporary specialists per assignment'),
-  f('agent-hq', 2, 'Editing permanent agents and installing them into a project (reversible)'),
+  f('agent-hq', 2, 'Subagent Deployment Instructions export'),
+  f('agent-hq', 2, 'Editing permanent agents (supervisors cannot be given Edit or Write)'),
+  f('agent-hq', 3, 'Installing agents into a project (reversible)'),
   f('agent-hq', 5, 'Launching agents in managed sessions'),
 
   f('mission-monitor', 3, 'Recorded test executions with failure classification and retry limits'),
@@ -63,6 +65,7 @@ export const FEATURES: Feature[] = [
   f('mission-monitor', 6, 'Worktree-isolated multi-agent orchestration'),
 
   f('history', 1, 'Initial and final handoff templates: create, edit, export as Markdown'),
+  f('history', 2, 'Audit log of every change made through Mission Control'),
   f('history', 4, 'Git history reading, commit and release comparison'),
   f('history', 4, 'Architectural decision records, known bugs, failed approaches'),
   f('history', 4, 'Screenshot baselines, before/after comparison, visual diffing, galleries'),
