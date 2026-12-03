@@ -361,3 +361,12 @@ a { text-decoration-color: rgba(233, 187, 78, 0.5); }
 .session-events li { padding: 0.25rem 0; border-top: 1px solid var(--planned-bg); overflow-wrap: anywhere; }
 .session-text { white-space: pre-wrap; }
 label.check { display: block; margin: 0.75rem 0; }
+
+/* ---------- Phase 6: orchestrated runs ---------- */
+.run-mode { border: 1px solid var(--planned-bg); border-radius: 8px; padding: 0.4rem 0.9rem; margin: 0.5rem 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.run-mode legend { font-size: 0.78rem; color: var(--planned); padding: 0 0.3rem; }
+.run-plan { list-style: none; padding: 0; margin: 0.5rem 0; }
+.run-plan > li { border-top: 1px solid var(--planned-bg); padding: 0.5rem 0; }
+.unit { border-top: 1px solid var(--planned-bg); margin-top: 0.75rem; padding-top: 0.5rem; overflow-wrap: anywhere; }
+.unit h3 { margin: 0.25rem 0; }
+.unit h4 { margin: 0.6rem 0 0.2rem; font-size: 0.95rem; }

@@ -1,5 +1,7 @@
 // Reversible installer. Writes a mission's agent files and hook configuration into a project's
-// .claude/ folder, and nowhere else. Every byte it replaces is kept in the manifest so uninstall
+// .claude/ folder, and nowhere else. Since Phase 6 the same install can be made into one of Mission
+// Control's own worktrees of that project, narrowed to one unit's files; the project's own folder
+// is not touched by that. Every byte it replaces is kept in the manifest so uninstall
 // can put the repository back exactly as it was.
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -81,13 +83,14 @@ function contents(db: DB, assignmentId: string, root: string, baseUrl: string, i
   return { assignment, files: out, prefix };
 }
 
-function projectOf(db: DB, a: Assignment): Project {
+function projectOf(db: DB, a: Assignment, folder?: string): Project {
   if (!a.projectId) throw new HttpError(400, 'This mission has no project, so there is nowhere to install.');
   const project = store.getProject(db, a.projectId);
   if (!existsSync(project.path)) throw new HttpError(409, 'The project folder no longer exists at its registered path.');
+  const root = folder ?? project.path;
   // A symbolic link could lead a write outside the repository, so none is followed.
   for (const p of ['.claude', '.claude/agents', '.claude/hooks']) {
-    if (existsSync(join(project.path, p)) && lstatSync(join(project.path, p)).isSymbolicLink()) throw new HttpError(409, `${p} in the project is a symbolic link. Mission Control will not write through it.`);
+    if (existsSync(join(root, p)) && lstatSync(join(root, p)).isSymbolicLink()) throw new HttpError(409, `${p} in the project is a symbolic link. Mission Control will not write through it.`);
   }
   return project;
 }
@@ -98,8 +101,9 @@ const toInstall = (r: Record<string, any>): Install => ({
   installedAt: r.installed_at, uninstalledAt: r.uninstalled_at,
 });
 
+// The install in the project's own folder. Installs into a run's worktrees are separate and are removed with the worktree.
 export function activeInstall(db: DB, projectId: string): Install | null {
-  const row = db.prepare(`SELECT * FROM installs WHERE project_id = ? AND status = 'installed'`).get(projectId) as Record<string, any> | undefined;
+  const row = db.prepare(`SELECT * FROM installs WHERE project_id = ? AND status = 'installed' AND root IS NULL`).get(projectId) as Record<string, any> | undefined;
   return row ? toInstall(row) : null;
 }
 
@@ -127,10 +131,12 @@ export function planInstall(db: DB, assignmentId: string, baseUrl: string): Inst
   };
 }
 
-export function install(db: DB, assignmentId: string, baseUrl: string): Install {
+// `into` installs into a worktree instead of the project's folder, with `scopeFiles` as the only files its hooks allow.
+export function install(db: DB, assignmentId: string, baseUrl: string, into?: { root: string; scopeFiles: string[] }): Install {
   const a = store.getAssignment(db, assignmentId);
-  const project = projectOf(db, a);
-  if (activeInstall(db, project.id)) throw new HttpError(409, 'This project already has enforcement installed. Uninstall it first.');
+  const real = projectOf(db, a, into?.root);
+  const project = into ? { ...real, path: into.root } : real;
+  if (!into && activeInstall(db, project.id)) throw new HttpError(409, 'This project already has enforcement installed. Uninstall it first.');
   const id = randomUUID();
   const { files, prefix } = contents(db, assignmentId, project.path, baseUrl, id);
   const manifest: Manifest = { files: [], createdDirs: [], hookCommandPrefix: prefix };
@@ -150,8 +156,8 @@ export function install(db: DB, assignmentId: string, baseUrl: string): Install 
     if (f.kind === 'hook') chmodSync(target, 0o755);
     manifest.files.push({ path: f.path, kind: f.kind, action: before === null ? 'create' : f.kind === 'settings' ? 'merge' : 'replace', before: before && before.toString('base64'), written: sha(f.content) });
   }
-  db.prepare(`INSERT INTO installs (id, project_id, assignment_id, status, manifest, baseline, installed_at) VALUES (?, ?, ?, 'installed', ?, ?, ?)`)
-    .run(id, project.id, assignmentId, JSON.stringify(manifest), fingerprint(project.path), new Date().toISOString());
+  db.prepare(`INSERT INTO installs (id, project_id, assignment_id, status, manifest, baseline, installed_at, root, scope_files) VALUES (?, ?, ?, 'installed', ?, ?, ?, ?, ?)`)
+    .run(id, project.id, assignmentId, JSON.stringify(manifest), fingerprint(project.path), new Date().toISOString(), into?.root ?? null, into ? JSON.stringify(into.scopeFiles) : null);
   return toInstall(getInstallRow(db, id));
 }
 
@@ -160,7 +166,7 @@ export function install(db: DB, assignmentId: string, baseUrl: string): Install 
 export function uninstall(db: DB, installId: string): Install {
   const row = getInstallRow(db, installId);
   if (row.status !== 'installed') throw new HttpError(409, 'This install was already removed.');
-  const root = store.getProject(db, row.project_id).path;
+  const root = row.root ?? store.getProject(db, row.project_id).path;
   const manifest = JSON.parse(row.manifest) as Manifest;
   const outcomes: Record<string, string> = {};
 
@@ -195,6 +201,9 @@ export function uninstall(db: DB, installId: string): Install {
   db.prepare(`UPDATE installs SET status = 'uninstalled', uninstalled_at = ?, manifest = ? WHERE id = ?`).run(new Date().toISOString(), JSON.stringify({ ...manifest, files }), installId);
   return toInstall(getInstallRow(db, installId));
 }
+
+// The files an install wrote, relative to its folder.
+export const installedPaths = (db: DB, installId: string): string[] => (JSON.parse(getInstallRow(db, installId).manifest) as Manifest).files.map((f) => f.path);
 
 // True when the agent files an install would write now differ from the ones it wrote.
 export function isStale(db: DB, installId: string): boolean {

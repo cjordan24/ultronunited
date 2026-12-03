@@ -8,7 +8,7 @@ import { ZodError } from 'zod';
 import { CURRENT_PHASE, EXECUTION_STATES, FEATURES, MODULES, RESOURCE_PROFILE_DEFS, ROADMAP } from '../shared/features.ts';
 import {
   AgentPatch, AnalyseInput, ANALYSIS_MODELS, AssignmentInput, AssignmentPatch, HandoffInput, HandoffPatch, PolicyInput, PolicyPatch,
-  ClassificationInput, CollectInput, CompareInput, InventoryInput, LaunchInput, InventoryPatch, PRICES_AS_OF, RecordInput, RecordPatch, ProjectInput, ProjectPatch, RetryReasonInput, ScopeDecision, ScopeRequestInput, SettingsPatch,
+  ClassificationInput, CollectInput, CompareInput, InventoryInput, LaunchInput, InventoryPatch, RemoveInput, RunInput, PRICES_AS_OF, RecordInput, RecordPatch, ProjectInput, ProjectPatch, RetryReasonInput, ScopeDecision, ScopeRequestInput, SettingsPatch,
 } from '../shared/schemas.ts';
 import { agentManifest, agentMarkdown } from './agents.ts';
 import { analyse, estimates, generateSpecialist, teamFor } from './analysis.ts';
@@ -20,6 +20,7 @@ import * as history from './history.ts';
 import { HttpError } from './http.ts';
 import * as inventory from './inventory.ts';
 import * as shots from './screenshots.ts';
+import * as runs from './runs.ts';
 import * as sessions from './sessions.ts';
 import { getInstallRow, install, planInstall, refresh, uninstall } from './install.ts';
 import { assignmentMarkdown, handoffMarkdown } from './render.ts';
@@ -31,6 +32,7 @@ interface Ctx {
   baseUrl: string; // where this server is listening; written into installed hooks
   dataDir: string; // Mission Control's own folder; collected screenshots are kept under it
   supervisor: sessions.Supervisor; // starts and stops managed sessions
+  orchestrator: runs.Orchestrator; // divides a mission into units and runs each in its own worktree
   params: string[];
   query: URLSearchParams;
   body: unknown;
@@ -44,12 +46,24 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 const ID = '([0-9a-f-]{36})';
 // Files a running session depends on are not taken away underneath it.
 const notRunning = (db: DB, where: { projectId?: string; assignmentId?: string }, what: string) => {
+  if (runs.activeIn(db, where)) throw new HttpError(409, `An orchestrated run is in progress. Stop it before ${what}.`);
   if (sessions.runningIn(db, where)) throw new HttpError(409, `A session is running. Stop it before ${what}.`);
+};
+// A run's records are what know where its worktrees and branches are, so they are not deleted while any is left.
+const noWorktrees = (db: DB, where: { projectId?: string; assignmentId?: string }, what: string) => {
+  const left = runs.worktreesLeft(db, where);
+  if (left) throw new HttpError(409, `${left} worktree${left === 1 ? '' : 's'} from an orchestrated run ${left === 1 ? 'is' : 'are'} still in the repository. Remove ${left === 1 ? 'it' : 'them'} from the run before ${what}.`);
+};
+// An install inside a run's worktree is removed with the worktree, not on its own.
+const ownInstall = (db: DB, id: string) => {
+  const row = getInstallRow(db, id);
+  if (row.root) throw new HttpError(409, 'This install belongs to a unit of an orchestrated run. It is removed when the unit\'s worktree is removed.');
+  return row;
 };
 
 const routes: Route[] = [
   ['GET', /^\/api\/meta$/, () => ({
-    version: '0.5.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
+    version: '0.6.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
     executionStates: EXECUTION_STATES, resourceProfiles: RESOURCE_PROFILE_DEFS,
   })],
 
@@ -57,7 +71,7 @@ const routes: Route[] = [
   ['POST', /^\/api\/projects$/, ({ db, body }) => store.createProject(db, ProjectInput.parse(body))],
   ['GET', new RegExp(`^/api/projects/${ID}$`), ({ db, params }) => store.getProject(db, params[0])],
   ['PATCH', new RegExp(`^/api/projects/${ID}$`), ({ db, params, body }) => store.updateProject(db, params[0], ProjectPatch.parse(body))],
-  ['DELETE', new RegExp(`^/api/projects/${ID}$`), ({ db, dataDir, params }) => { notRunning(db, { projectId: params[0] }, 'removing the project'); store.deleteProject(db, params[0]); shots.removeStore(dataDir, params[0]); }],
+  ['DELETE', new RegExp(`^/api/projects/${ID}$`), ({ db, dataDir, params }) => { notRunning(db, { projectId: params[0] }, 'removing the project'); noWorktrees(db, { projectId: params[0] }, 'removing the project'); store.deleteProject(db, params[0]); shots.removeStore(dataDir, params[0]); }],
   ['POST', new RegExp(`^/api/projects/${ID}/open$`), ({ db, params }) => store.openProject(db, params[0])],
   ['POST', new RegExp(`^/api/projects/${ID}/rescan$`), ({ db, params }) => store.rescanProject(db, params[0])],
 
@@ -113,7 +127,7 @@ const routes: Route[] = [
   ['POST', /^\/api\/assignments$/, ({ db, body }) => store.createAssignment(db, AssignmentInput.parse(body))],
   ['GET', new RegExp(`^/api/assignments/${ID}$`), ({ db, params }) => store.getAssignment(db, params[0])],
   ['PATCH', new RegExp(`^/api/assignments/${ID}$`), ({ db, params, body }) => store.updateAssignment(db, params[0], AssignmentPatch.parse(body))],
-  ['DELETE', new RegExp(`^/api/assignments/${ID}$`), ({ db, params }) => { notRunning(db, { assignmentId: params[0] }, 'deleting the mission'); return store.deleteAssignment(db, params[0]); }],
+  ['DELETE', new RegExp(`^/api/assignments/${ID}$`), ({ db, params }) => { notRunning(db, { assignmentId: params[0] }, 'deleting the mission'); noWorktrees(db, { assignmentId: params[0] }, 'deleting the mission'); return store.deleteAssignment(db, params[0]); }],
   ['GET', new RegExp(`^/api/assignments/${ID}/export\\.(md|json)$`), ({ db, params }) => {
     const a = store.getAssignment(db, params[0]);
     const project = a.projectId ? store.getProject(db, a.projectId) : null;
@@ -137,8 +151,11 @@ const routes: Route[] = [
     const input = HandoffInput.parse(body);
     // A final handoff for a mission starts with what its hooks recorded: test runs and failures still open.
     // Since Phase 5 it also starts with what its sessions reported: usage, edited files, subagents and early endings.
-    return store.createHandoff(db, input, input.kind === 'final' && input.assignmentId
-      ? { ...history.handoffEvidence(db, input.assignmentId), ...sessions.sessionEvidence(db, input.assignmentId) } : undefined);
+    // Since Phase 6 a run adds its units, branches and outcomes to the same sections, after the session lines.
+    if (input.kind !== 'final' || !input.assignmentId) return store.createHandoff(db, input);
+    const evidence: Record<string, string> = { ...history.handoffEvidence(db, input.assignmentId), ...sessions.sessionEvidence(db, input.assignmentId) };
+    for (const [key, lines] of Object.entries(runs.runEvidence(db, input.assignmentId))) if (lines) evidence[key] = [evidence[key], lines].filter(Boolean).join('\n');
+    return store.createHandoff(db, input, evidence);
   }],
   ['PATCH', new RegExp(`^/api/handoffs/${ID}$`), ({ db, params, body }) => store.updateHandoff(db, params[0], HandoffPatch.parse(body))],
   ['DELETE', new RegExp(`^/api/handoffs/${ID}$`), ({ db, params }) => store.deleteHandoff(db, params[0])],
@@ -151,8 +168,8 @@ const routes: Route[] = [
   // ---------- Phase 3: reversible installs, hook decisions, recorded test runs ----------
   ['GET', new RegExp(`^/api/assignments/${ID}/install-plan$`), ({ db, params, baseUrl }) => planInstall(db, params[0], baseUrl)],
   ['POST', new RegExp(`^/api/assignments/${ID}/install$`), ({ db, params, baseUrl }) => install(db, params[0], baseUrl)],
-  ['POST', new RegExp(`^/api/installs/${ID}/uninstall$`), ({ db, params }) => { notRunning(db, { projectId: getInstallRow(db, params[0]).project_id }, 'uninstalling enforcement'); return uninstall(db, params[0]); }],
-  ['POST', new RegExp(`^/api/installs/${ID}/refresh$`), ({ db, params, baseUrl }) => { notRunning(db, { projectId: getInstallRow(db, params[0]).project_id }, 'updating the installed files'); return refresh(db, params[0], baseUrl); }],
+  ['POST', new RegExp(`^/api/installs/${ID}/uninstall$`), ({ db, params }) => { notRunning(db, { projectId: ownInstall(db, params[0]).project_id }, 'uninstalling enforcement'); return uninstall(db, params[0]); }],
+  ['POST', new RegExp(`^/api/installs/${ID}/refresh$`), ({ db, params, baseUrl }) => { notRunning(db, { projectId: ownInstall(db, params[0]).project_id }, 'updating the installed files'); return refresh(db, params[0], baseUrl); }],
   ['GET', new RegExp(`^/api/assignments/${ID}/enforcement$`), ({ db, params }) => enforcementFor(db, params[0])],
   ['POST', new RegExp(`^/api/assignments/${ID}/retry-reasons$`), ({ db, params, body }) => recordRetryReason(db, params[0], RetryReasonInput.parse(body))],
   ['POST', new RegExp(`^/api/test-runs/${ID}/classify$`), ({ db, params, body }) => reclassify(db, params[0], ClassificationInput.parse(body).classification)],
@@ -194,7 +211,20 @@ const routes: Route[] = [
   ['GET', /^\/api\/sessions$/, ({ db, query }) => sessions.listSessions(db, { projectId: query.get('projectId') })],
   ['GET', new RegExp(`^/api/sessions/${ID}$`), ({ db, params }) => sessions.getSession(db, params[0])],
   ['GET', new RegExp(`^/api/sessions/${ID}/events$`), ({ db, params, query }) => sessions.listEvents(db, params[0], Math.max(0, Number(query.get('after')) || 0))],
-  ['POST', new RegExp(`^/api/sessions/${ID}/stop$`), ({ supervisor, params }) => supervisor.stop(params[0])],
+  ['POST', new RegExp(`^/api/sessions/${ID}/stop$`), ({ db, supervisor, params }) => {
+    if (sessions.getSession(db, params[0]).role !== 'single') throw new HttpError(409, 'This session belongs to an orchestrated run. Stop the run instead.');
+    return supervisor.stop(params[0]);
+  }],
+
+  // ---------- Phase 6: orchestrated runs in worktrees ----------
+  ['GET', new RegExp(`^/api/assignments/${ID}/run-plan$`), ({ db, dataDir, params }) => runs.runPlan(db, dataDir, params[0])],
+  ['GET', new RegExp(`^/api/assignments/${ID}/runs$`), ({ db, params }) => { store.getAssignment(db, params[0]); return runs.listRuns(db, { assignmentId: params[0] }); }],
+  ['POST', new RegExp(`^/api/assignments/${ID}/runs$`), ({ orchestrator, params, body, baseUrl }) => orchestrator.start(params[0], RunInput.parse(body), baseUrl)],
+  ['GET', /^\/api\/runs$/, ({ db, query }) => runs.listRuns(db, { projectId: query.get('projectId') })],
+  ['GET', new RegExp(`^/api/runs/${ID}$`), ({ db, params }) => runs.getRun(db, params[0])],
+  ['POST', new RegExp(`^/api/runs/${ID}/stop$`), ({ orchestrator, params }) => orchestrator.stop(params[0])],
+  ['GET', new RegExp(`^/api/units/${ID}/result$`), ({ db, params }) => runs.unitResult(db, params[0])],
+  ['POST', new RegExp(`^/api/units/${ID}/remove$`), ({ orchestrator, params, body }) => orchestrator.removeUnit(params[0], RemoveInput.parse(body).confirm)],
 ];
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -244,11 +274,15 @@ function serveStatic(staticDir: string, pathname: string, res: ServerResponse) {
 
 // `llm` is the model client. Left undefined, it is built from ANTHROPIC_API_KEY (null when there is no key).
 // `claudeBin` is the program a session runs; tests pass a stand-in so no real session is ever started by them.
-export function createApp(options: { dbFile: string; staticDir?: string; llm?: LlmClient | null; claudeBin?: string; minuteMs?: number }): { server: Server; db: DB; supervisor: sessions.Supervisor } {
+export function createApp(options: { dbFile: string; staticDir?: string; llm?: LlmClient | null; claudeBin?: string; minuteMs?: number }): { server: Server; db: DB; supervisor: sessions.Supervisor; orchestrator: runs.Orchestrator } {
   const db = openDb(options.dbFile);
   const llm = options.llm === undefined ? anthropicClient() : options.llm;
   const supervisor = sessions.createSupervisor(db, { claudeBin: options.claudeBin, minuteMs: options.minuteMs });
   const dataDir = options.dbFile === ':memory:' ? join(tmpdir(), 'mission-control-memory') : dirname(resolve(options.dbFile));
+  const orchestrator = runs.createOrchestrator(db, supervisor, dataDir, { minuteMs: options.minuteMs });
+  // One way to shut down: the run is told first, so that no unit is started while its sessions are being stopped.
+  const stopSessions = supervisor.shutdown;
+  supervisor.shutdown = () => { orchestrator.shutdown(); stopSessions(); };
 
   const server = createServer(async (req, res) => {
     try {
@@ -273,7 +307,7 @@ export function createApp(options: { dbFile: string; staticDir?: string; llm?: L
         const body = method === 'POST' || method === 'PATCH' ? await readJson(req, url.pathname.startsWith('/api/hooks/') ? 32_000_000 : undefined) : undefined; // a hook payload carries the file being written
         const { address, port } = server.address() as AddressInfo;
         const baseUrl = `http://${address.includes(':') ? `[${address}]` : address}:${port}`;
-        const result = (await handler({ db, llm, baseUrl, dataDir, supervisor, params: match.slice(1), query: url.searchParams, body })) as any;
+        const result = (await handler({ db, llm, baseUrl, dataDir, supervisor, orchestrator, params: match.slice(1), query: url.searchParams, body })) as any;
         // Every change is logged by what it was and which record it touched. Bodies are never logged.
         // Hook calls come from a session, not the user; what they block is logged where it is decided.
         if (method !== 'GET' && !url.pathname.startsWith('/api/hooks/')) {
@@ -298,5 +332,5 @@ export function createApp(options: { dbFile: string; staticDir?: string; llm?: L
     }
   });
 
-  return { server, db, supervisor };
+  return { server, db, supervisor, orchestrator };
 }

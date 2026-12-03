@@ -59,7 +59,7 @@ export function resolveCommit(root: string, ref: string): string {
 const STATUS: Record<string, ChangedFile['status']> = { A: 'added', M: 'modified', D: 'deleted', R: 'renamed', C: 'copied', T: 'type-changed' };
 
 // Parses `--name-status -z` output: STATUS NUL path NUL, or for a rename or copy STATUS NUL from NUL to NUL.
-function parseNameStatus(raw: string): ChangedFile[] {
+export function parseNameStatus(raw: string): ChangedFile[] {
   const tokens = raw.split('\0').map((t) => t.replace(/^\n+/, '')).filter((t) => t !== '');
   const files: ChangedFile[] = [];
   for (let i = 0; i < tokens.length && files.length < 2000;) {

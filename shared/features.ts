@@ -14,7 +14,7 @@ export const MODULES: { key: ModuleKey; label: string; summary: string }[] = [
   { key: 'projects', label: 'Projects', summary: 'Registered local Git repositories and what Mission Control knows about each.' },
   { key: 'prompt-lab', label: 'Prompt Lab', summary: 'Turn a raw prompt into a structured, scope-bounded assignment.' },
   { key: 'agent-hq', label: 'Agent HQ', summary: 'The agent constellation, the team factory, and exports in Claude Code formats.' },
-  { key: 'mission-monitor', label: 'Mission Monitor', summary: 'Sessions Mission Control launched, what each reported and cost, what hooks blocked, and where each mission stands.' },
+  { key: 'mission-monitor', label: 'Mission Monitor', summary: 'Sessions and orchestrated runs Mission Control launched, what each reported and cost, what hooks blocked, and where each mission stands.' },
   { key: 'history', label: 'History', summary: 'Git history, the long-term record, collected screenshots and handoffs.' },
   { key: 'policies', label: 'Rules & Policies', summary: 'The standing constitution, project rules, and resource profiles.' },
 ];
@@ -28,7 +28,7 @@ export const ROADMAP: { phase: Feature['phase']; title: string }[] = [
   { phase: 6, title: 'Advanced Multi-Agent Orchestration' },
 ];
 
-export const CURRENT_PHASE = 5;
+export const CURRENT_PHASE = 6;
 
 const f = (module: ModuleKey, phase: Feature['phase'], name: string): Feature => ({
   module,

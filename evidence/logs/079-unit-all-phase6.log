@@ -1,0 +1,41 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ❯ tests/unit/phase6.test.ts (12 tests | 2 failed) 18733ms
+   ❯ a run (8)
+     × shows the mission as Verifying while only reviews are still going, and a stop then leaves each unit's own outcome standing 5012ms
+     × carries a failing unit without stopping the others, and reports the run as failed 61ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/phase6.test.ts > a run > shows the mission as Verifying while only reviews are still going, and a stop then leaves each unit's own outcome standing
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/unit/phase6.test.ts:353:3
+    351|   });
+    352|
+    353|   it('shows the mission as Verifying while only reviews are still goin…
+       |   ^
+    354|     const id = await mission('FAKE:commit FAKE:slowreview work');
+    355|     const run = (await api('POST', `/api/assignments/${id}/runs`, RUN)…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/phase6.test.ts > a run > carries a failing unit without stopping the others, and reports the run as failed
+TypeError: Cannot read properties of undefined (reading 'map')
+ ❯ tests/unit/phase6.test.ts:369:22
+    367|     const id = await mission('FAKE:crash@Backend FAKE:commit work');
+    368|     const run = await runEnded((await api('POST', `/api/assignments/${…
+    369|     expect(run.units.map((u: any) => u.status)).toEqual(['Completed', …
+       |                      ^
+    370|     expect(run.status).toBe('Failed');
+    371|     expect(run.endReason).toContain('1 of 2 units finished. Backend Im…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 6 passed (7)
+      Tests  2 failed | 104 passed (106)
+   Start at  17:38:59
+   Duration  19.94s (tests 87%, import 11%, transform 1%)
+

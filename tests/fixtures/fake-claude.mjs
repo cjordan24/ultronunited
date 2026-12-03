@@ -3,13 +3,26 @@
 // nothing is spent. It prints events in the shape Claude Code 2.1.335 printed on 2026-12-03 and
 // changes no file. A marker in the prompt picks the behaviour: FAKE:slow, FAKE:crash, FAKE:budget,
 // FAKE:agents, FAKE:noise. Without one it reports a short successful session.
+//
+// For orchestrated runs (Phase 6) a marker can be aimed at one unit by the first word of its role,
+// as in FAKE:slow@Frontend. FAKE:slowreview is slow only in Plan only mode, which is how a run's
+// review session is started. FAKE:commit is the one behaviour that changes anything: in the folder
+// it was started in (a throwaway worktree in the tests) it appends a line to the first file the
+// unit's prompt says it may change and commits with `git add -A`, the careless form, so the tests
+// can show that the files Mission Control installed are not swept into the commit. A session in
+// Plan only mode never commits.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 let prompt = '';
 process.stdin.setEncoding('utf8');
 for await (const chunk of process.stdin) prompt += chunk;
 
 const cwd = process.cwd();
+const on = (name) => [...prompt.matchAll(new RegExp(`FAKE:${name}(?![a-z])(?:@(\\w+))?`, 'g'))].some((m) => !m[1] || prompt.includes(`**${m[1]}`));
+const planOnly = process.argv[process.argv.indexOf('--permission-mode') + 1] === 'plan';
 const session = '00000000-0000-4000-8000-000000000001';
 const say = (e) => process.stdout.write(JSON.stringify({ ...e, session_id: session }) + '\n');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,21 +42,21 @@ const result = (extra = {}) => say({
 
 say({ type: 'system', subtype: 'init', cwd, model: 'claude-haiku-5-5', claude_code_version: '2.1.335-fake', tools: ['Task', 'Bash'] });
 
-if (prompt.includes('FAKE:crash')) {
+if (on('crash')) {
   process.stderr.write('fake failure on standard error\n');
   await exit(3);
 }
-if (prompt.includes('FAKE:slow')) {
+if (on('slow') || (on('slowreview') && planOnly)) {
   assistant('msg_1', [{ type: 'text', text: 'Working slowly.' }]);
   process.on('SIGTERM', () => process.exit(143));
   await wait(60000);
   process.exit(0);
 }
-if (prompt.includes('FAKE:budget')) {
+if (on('budget')) {
   result({ subtype: 'error_max_budget_usd', is_error: true, result: '', total_cost_usd: 0.5 });
   await exit(1);
 }
-if (prompt.includes('FAKE:agents')) {
+if (on('agents')) {
   process.on('SIGTERM', () => process.exit(143));
   for (const type of ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']) {
     assistant(`msg_a_${type}`, [toolUse('Task', { subagent_type: type, description: 'part of the work', prompt: 'SECRET-SUBAGENT-PROMPT' })]);
@@ -52,8 +65,18 @@ if (prompt.includes('FAKE:agents')) {
   await wait(60000);
   process.exit(0);
 }
-if (prompt.includes('FAKE:noise')) {
+if (on('noise')) {
   process.stdout.write('this line is not JSON\n{"type":"mystery","payload":{"deep":[1,2,3]}}\n[1,2,3]\nnull\n');
+}
+
+if (on('commit') && !planOnly) {
+  const file = /^- Files you may change: `([^`]+)`/m.exec(prompt)?.[1];
+  if (file) {
+    appendFileSync(join(cwd, file), `// changed by the stand-in in ${file}\n`);
+    const git = (...args) => execFileSync('git', ['-C', cwd, '-c', 'user.name=Stand-in', '-c', 'user.email=stand-in@example.invalid', ...args], { stdio: 'ignore' });
+    git('add', '-A');
+    git('commit', '-q', '-m', `Stand-in change to ${file}`);
+  }
 }
 
 // The default: text, an edit, a failed edit, a command, a subagent that reads a file, then the closing report.

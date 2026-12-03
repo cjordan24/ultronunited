@@ -114,7 +114,7 @@ test('Mission Monitor lists the session from its stored record, and the ledger m
   for (const done of ['Managed Claude Code sessions with live event stream', 'Measured token, cost, and duration tracking against budgets']) {
     await expect(page.locator('.capabilities li', { hasText: done }).locator('.badge.ok')).toHaveCount(1);
   }
-  await expect(page.locator('.capabilities li', { hasText: 'Worktree-isolated' }).locator('.badge.planned')).toHaveCount(1);
+  await expect(page.locator('.capabilities li', { hasText: 'Worktree-isolated' }).locator('.badge.ok')).toHaveCount(1); // planned until Phase 6 shipped it
   await noOverflow(page);
   await page.screenshot({ path: `${SHOTS}/desktop-mission-monitor-sessions-full.png`, fullPage: true });
 });

@@ -8,6 +8,9 @@ const ALLOW: Verdict = { allow: true };
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
 const within = (file: string, entry: string) => file === entry || file.startsWith(`${entry}/`);
 
+// True when two lists of files or folders name a common path, so two agents could edit the same file.
+export const overlaps = (a: string[], b: string[]) => a.map(norm).some((x) => x && b.map(norm).some((y) => y && (within(x, y) || within(y, x))));
+
 // `file` is relative to the project root, or null when the path lies outside the repository.
 // `scopeFiles` are the mission's accepted relevant files; a directory entry covers what is under it.
 export function checkEdit(file: string | null, scopeFiles: string[], excluded: string[], scopeRuleOn: boolean): Verdict {

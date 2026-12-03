@@ -2,7 +2,7 @@
 
 A standalone, local-first application for supervising Claude Code projects: registering repositories, turning prompts into scope-bounded assignments, keeping standing rules, defining agents, and writing handoffs.
 
-**Status: Phase 5 of 6 (Live Claude Code Supervision).** The app states inside every module what is implemented and what is only planned. It can launch one Claude Code session per project for a mission, under that mission's hooks, and records what the session reports. See `HANDOFF_PHASE5.md` for the current state; the table below describes Phase 1 only.
+**Status: Phase 6 of 6 (Advanced Multi-Agent Orchestration).** The app states inside every module what is implemented and what is only planned. It can launch one Claude Code session for a mission under that mission's hooks, or divide the mission among its implementing agents and run each in its own Git worktree and branch (an orchestrated run). It never merges, commits or pushes for you. See `HANDOFF_PHASE6.md`.
 
 ## Run
 

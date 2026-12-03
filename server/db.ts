@@ -274,6 +274,63 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (session_id, seq)
   );
   `,
+  // 7: Phase 6. Orchestrated runs: units of a mission, each in its own worktree. Installs, sessions and hook
+  // records learn which folder they belong to, so one project can hold several at once.
+  `
+  CREATE TABLE runs (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('Running','Completed','Failed','Cancelled','Blocked')),
+    end_reason TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL,
+    budget_usd REAL NOT NULL,
+    max_minutes INTEGER NOT NULL,
+    concurrency INTEGER NOT NULL,
+    verify INTEGER NOT NULL,
+    base_commit TEXT NOT NULL,
+    base_branch TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT
+  );
+  CREATE UNIQUE INDEX runs_one_running ON runs(project_id) WHERE status = 'Running';
+  CREATE TABLE run_units (
+    id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    agent_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    tasks TEXT NOT NULL,
+    files TEXT NOT NULL,
+    waits_for TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('Pending','Running','Verifying','Completed','Failed','Cancelled','Blocked')),
+    end_reason TEXT NOT NULL DEFAULT '',
+    branch TEXT NOT NULL,
+    worktree TEXT,           -- the folder, once created; always under Mission Control's own data folder
+    install_id TEXT,
+    session_id TEXT,
+    verify_session_id TEXT,
+    verify_note TEXT NOT NULL DEFAULT '',
+    budget_usd REAL NOT NULL,
+    started_at TEXT,
+    ended_at TEXT,
+    head_commit TEXT,
+    commit_count INTEGER,
+    removed_at TEXT
+  );
+  -- NULL root = the project's own folder (Phases 3 to 5). Otherwise the worktree the row belongs to.
+  ALTER TABLE installs ADD COLUMN root TEXT;
+  ALTER TABLE installs ADD COLUMN scope_files TEXT; -- NULL = the mission's accepted files; otherwise one unit's
+  DROP INDEX installs_one_active;
+  CREATE UNIQUE INDEX installs_one_active ON installs(project_id, COALESCE(root, '')) WHERE status = 'installed';
+  ALTER TABLE sessions ADD COLUMN root TEXT;
+  ALTER TABLE sessions ADD COLUMN install_id TEXT;
+  ALTER TABLE sessions ADD COLUMN unit_id TEXT;
+  ALTER TABLE sessions ADD COLUMN role TEXT NOT NULL DEFAULT 'single'; -- single | unit | verify
+  DROP INDEX sessions_one_running;
+  CREATE UNIQUE INDEX sessions_one_running ON sessions(project_id, COALESCE(root, '')) WHERE status = 'Running';
+  ALTER TABLE blocked_actions ADD COLUMN install_id TEXT;
+  `,
 ];
 
 export function openDb(file: string): DB {

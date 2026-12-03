@@ -1,0 +1,31 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ❯ tests/unit/phase6.test.ts (11 tests | 1 failed) 14223ms
+   ❯ a run (7)
+     × leaves the checkout untouched, and removing its worktrees leaves the repository byte-identical, .git included 1776ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/phase6.test.ts > a run > leaves the checkout untouched, and removing its worktrees leaves the repository byte-identical, .git included
+AssertionError: expected '55b0ff91cceb3310bea73f96a48e346cd3025…' to be 'aa9ceb51ace6cf22194d3655146780182ebe8…' // Object.is equality
+
+Expected: "aa9ceb51ace6cf22194d3655146780182ebe84e587bcf3727a92e3836e0200ab"
+Received: "55b0ff91cceb3310bea73f96a48e346cd3025bda8267a680c324cf5e10cb08f7"
+
+ ❯ tests/unit/phase6.test.ts:188:28
+    186|     expect(g('branch', '--list', 'mc/*')).toBe('');
+    187|     expect(existsSync(join(dataDir, 'worktrees', run.id))).toBe(false);
+    188|     expect(hashTree(repo)).toBe(whole);
+       |                            ^
+    189|     expect((await api('POST', `/api/units/${run.units[0].id}/remove`, …
+    190|     expect((await api('GET', `/api/units/${run.units[0].id}/result`)).…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 passed (11)
+   Start at  17:36:20
+   Duration  14.87s (tests 97%, import 2%, transform 1%)
+

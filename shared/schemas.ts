@@ -644,6 +644,9 @@ export interface Session {
   agentsLaunched: string[];
   eventCount: number;
   blockedCount: number; // hook records made while this session ran
+  role: 'single' | 'unit' | 'verify'; // single = launched on its own (Phase 5); the others belong to an orchestrated run
+  unitId: string | null;
+  folder: string | null; // the worktree it ran in; null = the project's own folder
 }
 
 export const SESSION_EVENT_KINDS = ['started', 'text', 'tool', 'agent', 'notice', 'ended'] as const;
@@ -656,4 +659,107 @@ export interface SessionEvent {
   agent: string | null; // the subagent the event belongs to; null = main session
   text: string;
   isError: boolean | null; // tool events: null until the tool reports back
+}
+
+// ====================== Phase 6 ======================
+
+// ---------- Orchestrated runs ----------
+// A run divides a mission among its implementing agents. Each unit is one managed session in its
+// own Git worktree on its own new branch, under hooks narrowed to that unit's files. Mission
+// Control never merges a unit's branch: the user does, or removes it.
+export const RUN_STATUSES = ['Running', 'Completed', 'Failed', 'Cancelled', 'Blocked'] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+export const UNIT_STATUSES = ['Pending', 'Running', 'Verifying', 'Completed', 'Failed', 'Cancelled', 'Blocked'] as const;
+export type UnitStatus = (typeof UNIT_STATUSES)[number];
+
+export const RunInput = z.object({
+  model: z.enum(MODEL_IDS).optional(), // defaults by resource profile; one model for every unit
+  budgetUsd: z.number().min(0.05).max(50), // for the whole run; divided equally among the units
+  maxMinutes: z.number().int().min(1).max(240), // for the whole run
+  exclude: z.array(text(100)).max(20).default([]), // planned units the user removed before starting
+  acknowledged: z.literal(true, { error: 'Confirm the spending limit, the time limit and the changes to the repository before starting the run.' }),
+}).strict();
+export const RemoveInput = z.object({ confirm: z.boolean().default(false) }).strict();
+
+export interface PlannedUnit {
+  agentId: string;
+  role: string;
+  tasks: string[];
+  files: string[]; // the only places this unit's hooks allow an edit
+  unassignedFiles: string[]; // those of `files` no template matched, given to this unit as the first one
+  waitsFor: string[]; // agent ids of earlier units that may edit the same files; this unit starts after they end
+  branch: string; // shown as a pattern until the run exists
+}
+
+export interface RunPlan {
+  assignmentId: string;
+  projectPath: string | null;
+  problems: string[]; // each one refuses a run until it is resolved
+  units: PlannedUnit[];
+  concurrency: number; // from the resource profile
+  verify: boolean; // the Regression Controller is on the team, so each completed unit gets a read-only review
+  baseCommit: string | null;
+  baseBranch: string | null; // null on a detached HEAD
+  worktreeFolder: string; // where Mission Control will create the worktrees
+  defaults: { model: AnalysisModelId; budgetUsd: number; maxMinutes: number };
+  blockLimit: number;
+  allowedCommands: string[];
+  approvalConditions: string[];
+}
+
+export interface RunUnit {
+  id: string;
+  runId: string;
+  position: number;
+  agentId: string;
+  role: string;
+  tasks: string[];
+  files: string[];
+  waitsFor: string[];
+  status: UnitStatus;
+  endReason: string;
+  branch: string;
+  worktree: string | null; // null until the unit starts
+  budgetUsd: number;
+  startedAt: string | null;
+  endedAt: string | null;
+  headCommit: string | null; // the branch tip when the unit ended
+  commitCount: number | null; // commits on the branch since the starting commit, when the unit ended
+  removedAt: string | null; // when the worktree and branch were removed
+  session: Session | null;
+  verification: Session | null; // the read-only review, if one ran
+  verificationNote: string; // why no review ran, when none did
+}
+
+export interface Run {
+  id: string;
+  projectId: string;
+  assignmentId: string;
+  status: RunStatus;
+  endReason: string;
+  model: string;
+  budgetUsd: number;
+  maxMinutes: number;
+  concurrency: number;
+  verify: boolean;
+  baseCommit: string;
+  baseBranch: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  costUsd: number | null; // the sum of what its sessions reported; null when none has reported
+  costUnreported: number; // ended sessions that reported no cost; nothing is estimated for them
+  units: RunUnit[];
+}
+
+// Read from Git when viewed; nothing here is stored.
+export interface UnitResult {
+  unitId: string;
+  present: boolean; // the worktree and branch still exist
+  branch: string;
+  baseCommit: string;
+  commits: { hash: string; authoredAt: string; subject: string }[];
+  changedFiles: ChangedFile[]; // the branch against the starting commit
+  uncommitted: string[]; // changes left in the worktree, not counting the files Mission Control installed
+  // A trial merge of the branch into the checkout's current commit. It is computed without writing to the repository.
+  trialMerge: { into: string; intoBranch: string | null; state: 'clean' | 'conflicts' | 'nothing-to-merge' | 'already-merged' | 'unknown'; conflicts: string[]; note: string };
 }

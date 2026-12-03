@@ -92,11 +92,11 @@ export function interpret(raw: unknown, root: string): Interpreted {
 }
 
 // ---------- What a launch would send ----------
-const profileModel = (a: Assignment): AnalysisModelId => (a.structure.resourceProfile === 'economy' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5');
-const userItems = (a: Assignment, key: 'approvalConditions') => (a.structure.sections[key] ?? []).filter((i) => i.source === 'user').map((i) => i.text);
+export const profileModel = (a: Assignment): AnalysisModelId => (a.structure.resourceProfile === 'economy' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5');
+export const userItems = (a: Assignment, key: 'approvalConditions') => (a.structure.sections[key] ?? []).filter((i) => i.source === 'user').map((i) => i.text);
 
 // The project's own test scripts, in the forms a session would type them. Nothing else is pre-approved.
-function allowedCommands(project: Project | null): string[] {
+export function allowedCommands(project: Project | null): string[] {
   const names = (project?.scan?.commands ?? []).map((c) => c.name).filter((n) => /test|spec|e2e/i.test(n) && /^[\w:.-]{1,80}$/.test(n));
   return names.flatMap((n) => (n === 'test' ? ['npm test', 'npm run test'] : [`npm run ${n}`]));
 }
@@ -115,7 +115,7 @@ function sessionPrompt(db: DB, a: Assignment, project: Project | null): string {
   return parts.join('\n\n');
 }
 
-function argsFor(model: string, mode: string, budgetUsd: number, allowed: string[]): string[] {
+export function argsFor(model: string, mode: string, budgetUsd: number, allowed: string[]): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', model, '--permission-mode', mode, '--max-budget-usd', String(budgetUsd)];
   if (mode !== 'plan' && allowed.length) args.push('--allowedTools', ...allowed.flatMap((c) => [`Bash(${c})`, `Bash(${c} *)`]));
   return args;
@@ -129,9 +129,12 @@ const toSession = (db: DB, r: Row): Session => ({
   resultText: r.result_text, denials: JSON.parse(r.denials), agentsLaunched: JSON.parse(r.agents),
   eventCount: (db.prepare('SELECT COUNT(*) AS n FROM session_events WHERE session_id = ?').get(r.id) as Row).n,
   blockedCount: blockedDuring(db, r),
+  role: r.role, unitId: r.unit_id, folder: r.root,
 });
-const blockedDuring = (db: DB, r: Row): number =>
-  (db.prepare('SELECT COUNT(*) AS n FROM blocked_actions WHERE assignment_id = ? AND at >= ? AND at <= ?').get(r.assignment_id, r.started_at, r.ended_at ?? '9999') as Row).n;
+// A session in a run's worktree counts only what its own install's hooks recorded, so units running side by side do not count against each other.
+const blockedDuring = (db: DB, r: Row): number => (r.install_id
+  ? db.prepare('SELECT COUNT(*) AS n FROM blocked_actions WHERE install_id = ? AND at >= ? AND at <= ?').get(r.install_id, r.started_at, r.ended_at ?? '9999') as Row
+  : db.prepare('SELECT COUNT(*) AS n FROM blocked_actions WHERE assignment_id = ? AND at >= ? AND at <= ?').get(r.assignment_id, r.started_at, r.ended_at ?? '9999') as Row).n;
 const toEvent = (r: Row): SessionEvent => ({ seq: r.seq, at: r.at, kind: r.kind, tool: r.tool, target: r.target, agent: r.agent, text: r.text, isError: r.is_error === null ? null : !!r.is_error });
 
 function sessionRow(db: DB, id: string): Row {
@@ -170,6 +173,7 @@ export function launchPlan(db: DB, claudeBin: string, assignmentId: string): Lau
     if (active?.assignmentId !== assignmentId) problems.push('Enforcement for this mission is not installed in the project. A session is only launched under the mission\'s hooks: install them first.');
     else if (isStale(db, active.id)) problems.push('The installed agent files are out of date. Update the installed files first.');
     if (runningIn(db, { projectId: project.id })) problems.push('A session is already running in this project. One session runs at a time.');
+    else if (db.prepare(`SELECT 1 FROM runs WHERE project_id = ? AND status = 'Running'`).get(project.id)) problems.push('An orchestrated run is in progress in this project. Wait for it to end, or stop it.');
   }
   if (store.listScopeRequests(db, assignmentId).some((r) => r.status === 'open')) problems.push('A scope decision is waiting for you. Decide it before launching.');
   const allowed = allowedCommands(project);
@@ -193,12 +197,24 @@ interface Live {
   stopping: { status: SessionStatus; reason: string } | null;
   stderr: string;
   killTimer?: NodeJS.Timeout;
+  single: boolean; // a Phase 5 session: the mission's state follows it. A run sets the mission's state itself.
+  onEnd?: (session: Session) => void;
+}
+
+// What the orchestrator hands over to start one session of a run. Everything here was decided by
+// the run the user confirmed; `start` adds no permission the launch of a single session lacks.
+export interface StartSpec {
+  assignmentId: string; projectId: string; root: string; installId: string; unitId: string; role: 'unit' | 'verify';
+  prompt: string; model: string; permissionMode: 'acceptEdits' | 'plan'; budgetUsd: number; maxMinutes: number; maxAgents: number;
+  allowed: string[]; env?: Record<string, string>; onEnd: (session: Session) => void;
 }
 
 export interface Supervisor {
   claudeBin: string;
   launch(assignmentId: string, input: z.infer<typeof LaunchInput>): Session;
+  start(spec: StartSpec): Session; // one session of an orchestrated run, in its worktree
   stop(sessionId: string): Session;
+  halt(sessionId: string, status: SessionStatus, reason: string): void; // no-op when the session is not running
   shutdown(): void;
 }
 
@@ -242,7 +258,8 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
     if (s.stopping) return;
     const row = db.prepare('SELECT * FROM sessions WHERE id = ?').get(id) as Row | undefined;
     if (!row) return halt(id, s, 'Cancelled', 'Stopped by Mission Control: the session\'s record was removed.');
-    if (Date.now() - s.startedMs > row.max_minutes * minuteMs) return halt(id, s, 'Blocked', `Stopped by Mission Control: the time limit of ${row.max_minutes} minute${row.max_minutes === 1 ? '' : 's'} was reached.`);
+    // A session of a run is held to the run's time limit by the orchestrator, which stops every unit together.
+    if (s.single && Date.now() - s.startedMs > row.max_minutes * minuteMs) return halt(id, s, 'Blocked', `Stopped by Mission Control: the time limit of ${row.max_minutes} minute${row.max_minutes === 1 ? '' : 's'} was reached.`);
     if (s.agents.size > row.max_agents) return halt(id, s, 'Blocked', `Stopped by Mission Control: the session started ${s.agents.size} different subagents and the mission's resource profile allows ${row.max_agents}.`);
     const blocked = blockedDuring(db, row);
     if (blocked >= row.block_limit) return halt(id, s, 'Blocked', `Stopped by Mission Control: hooks blocked or detected ${blocked} actions in this session, which is the limit. Review them and any scope decisions before launching again.`);
@@ -284,8 +301,42 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
                 tokens = COALESCE(?, tokens) WHERE id = ?`)
       .run(status, now(), code, reason, Date.now() - s.startedMs, r?.costUsd ?? null, r?.numTurns ?? null, r?.text ?? '', JSON.stringify(r?.denials ?? []),
         r ? JSON.stringify({ ...r.tokens, final: true }) : null, id);
-    setMission(assignmentId, status);
+    if (s.single) setMission(assignmentId, status);
     store.audit(db, 'mission-control', `session ended (${status})`, id);
+    if (s.onEnd) { try { s.onEnd(getSession(db, id)); } catch (err) { console.error(err); } }
+  }
+
+  // Starts the program for a session whose record already exists, and reads what it prints.
+  function run(id: string, assignmentId: string, root: string, args: string[], prompt: string, extra: { single: boolean; env?: Record<string, string>; onEnd?: (session: Session) => void }) {
+    // No shell: the program and each argument are passed as they are. The prompt goes in on standard input.
+    const child = spawn(claudeBin, args, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: extra.env ? { ...process.env, ...extra.env } : process.env });
+    const s: Live = { child, seq: 0, startedMs: Date.now(), agentOf: new Map(), usage: new Map(), agents: new Set(), result: null, stopping: null, stderr: '', single: extra.single, onEnd: extra.onEnd };
+    live.set(id, s);
+
+    let buffer = '';
+    let skipping = false;
+    child.stdout!.setEncoding('utf8');
+    child.stdout!.on('data', (chunk: string) => {
+      buffer += chunk;
+      for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
+        const line = buffer.slice(0, at);
+        buffer = buffer.slice(at + 1);
+        if (skipping) { skipping = false; continue; }
+        if (line.trim()) onLine(id, s, root, line);
+      }
+      if (buffer.length > LINE_LIMIT) { buffer = ''; skipping = true; add(id, s, { kind: 'notice', text: 'One event was larger than 8 MB and was skipped.' }); }
+    });
+    child.stderr!.setEncoding('utf8');
+    child.stderr!.on('data', (chunk: string) => { if (s.stderr.length < 4000) s.stderr += chunk; });
+    child.stdin!.on('error', () => { /* the program exited before reading its prompt; `close` reports it */ });
+    child.stdin!.end(prompt);
+    child.on('error', (err: NodeJS.ErrnoException) => finish(id, s, assignmentId, null,
+      err.code === 'ENOENT' ? `Claude Code was not found (looked for "${claudeBin}"). Install it, or set MC_CLAUDE_BIN to its path.` : `Claude Code could not be started: ${String(err.message).slice(0, 300)}`));
+    child.on('close', (code) => {
+      if (!live.has(id)) return; // already closed off by a shutdown
+      if (buffer.trim() && !skipping) onLine(id, s, root, buffer);
+      finish(id, s, assignmentId, code);
+    });
   }
 
   const timer = setInterval(() => { for (const [id, s] of live) checkLimits(id, s); }, 500);
@@ -308,36 +359,22 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
         .run(id, project.id, assignmentId, model, input.permissionMode, input.budgetUsd, input.maxMinutes, plan.maxAgents, BLOCK_LIMIT, startedAt);
       setMission(assignmentId, 'Running');
 
-      // No shell: the program and each argument are passed as they are. The prompt goes in on standard input.
-      const child = spawn(claudeBin, argsFor(model, input.permissionMode, input.budgetUsd, plan.allowedCommands), { cwd: project.path, stdio: ['pipe', 'pipe', 'pipe'], env: process.env });
-      const s: Live = { child, seq: 0, startedMs: Date.now(), agentOf: new Map(), usage: new Map(), agents: new Set(), result: null, stopping: null, stderr: '' };
-      live.set(id, s);
-
-      let buffer = '';
-      let skipping = false;
-      child.stdout!.setEncoding('utf8');
-      child.stdout!.on('data', (chunk: string) => {
-        buffer += chunk;
-        for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
-          const line = buffer.slice(0, at);
-          buffer = buffer.slice(at + 1);
-          if (skipping) { skipping = false; continue; }
-          if (line.trim()) onLine(id, s, project.path, line);
-        }
-        if (buffer.length > LINE_LIMIT) { buffer = ''; skipping = true; add(id, s, { kind: 'notice', text: 'One event was larger than 8 MB and was skipped.' }); }
-      });
-      child.stderr!.setEncoding('utf8');
-      child.stderr!.on('data', (chunk: string) => { if (s.stderr.length < 4000) s.stderr += chunk; });
-      child.stdin!.on('error', () => { /* the program exited before reading its prompt; `close` reports it */ });
-      child.stdin!.end(plan.prompt);
-      child.on('error', (err: NodeJS.ErrnoException) => finish(id, s, assignmentId, null,
-        err.code === 'ENOENT' ? `Claude Code was not found (looked for "${claudeBin}"). Install it, or set MC_CLAUDE_BIN to its path.` : `Claude Code could not be started: ${String(err.message).slice(0, 300)}`));
-      child.on('close', (code) => {
-        if (!live.has(id)) return; // already closed off by a shutdown
-        if (buffer.trim() && !skipping) onLine(id, s, project.path, buffer);
-        finish(id, s, assignmentId, code);
-      });
+      run(id, assignmentId, project.path, argsFor(model, input.permissionMode, input.budgetUsd, plan.allowedCommands), plan.prompt, { single: true });
       return getSession(db, id);
+    },
+    start(spec) {
+      if (closed) throw new HttpError(503, 'Mission Control is shutting down.');
+      if (!ANALYSIS_MODELS.some((m) => m.id === spec.model)) throw new HttpError(400, 'Unknown model.');
+      const id = randomUUID();
+      db.prepare(`INSERT INTO sessions (id, project_id, assignment_id, status, model, permission_mode, budget_usd, max_minutes, max_agents, block_limit, started_at, root, install_id, unit_id, role)
+                  VALUES (?, ?, ?, 'Running', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, spec.projectId, spec.assignmentId, spec.model, spec.permissionMode, spec.budgetUsd, spec.maxMinutes, spec.maxAgents, BLOCK_LIMIT, now(), spec.root, spec.installId, spec.unitId, spec.role);
+      run(id, spec.assignmentId, spec.root, argsFor(spec.model, spec.permissionMode, spec.budgetUsd, spec.allowed), spec.prompt, { single: false, env: spec.env, onEnd: spec.onEnd });
+      return getSession(db, id);
+    },
+    halt(sessionId, status, reason) {
+      const s = live.get(sessionId);
+      if (s) halt(sessionId, s, status, reason);
     },
     stop(sessionId) {
       const row = sessionRow(db, sessionId);
@@ -365,7 +402,7 @@ export function sessionEvidence(db: DB, assignmentId: string): { resources: stri
   const mark = '(from a session record)';
   const resources = sessions.map((s) => {
     const t = s.tokens;
-    return `- Session started ${s.startedAt}: ${s.status}, model ${s.model}`
+    return `- Session started ${s.startedAt}${s.role === 'unit' ? ' (a unit of an orchestrated run)' : s.role === 'verify' ? ' (a read-only review in an orchestrated run)' : ''}: ${s.status}, model ${s.model}`
       + (s.durationMs === null ? '' : `, ${Math.round(s.durationMs / 1000)} s`)
       + (s.numTurns === null ? '' : `, ${s.numTurns} turns`)
       + (s.costUsd === null ? ', no cost reported' : `, $${s.costUsd.toFixed(4)} reported by Claude Code against a limit of $${s.budgetUsd.toFixed(2)}`)
