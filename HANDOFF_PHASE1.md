@@ -1,7 +1,8 @@
 # Handoff: Phase 1 (Foundation and Project Registry)
 
 - Date: 2026-12-03
-- Repository: `~/Desktop/codestar-mission-control` (new, standalone, local only; no remote, not deployed)
+- Repository: https://github.com/cjordan24/ultronunited (branch `main`), checked out at `~/Desktop/ultronunited`. Not deployed.
+- Moved on 2026-12-03 from the original local folder `~/Desktop/codestar-mission-control`; recorded evidence in `evidence/` still shows that earlier path.
 - Code commit tested: `eab1816`. Screenshots and final test runs were taken from that commit.
 - Environment: macOS (Darwin 24.6, x86_64), Node 22.12.0 at `~/.local/node/bin`, Claude Code 2.1.334
 

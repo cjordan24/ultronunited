@@ -9,6 +9,7 @@ A standalone, local-first application for supervising Claude Code projects: regi
 Requires Node 22 or newer.
 
 ```sh
+git clone https://github.com/cjordan24/ultronunited.git && cd ultronunited
 npm install
 npm start          # builds the UI, then serves http://127.0.0.1:4317
 ```
