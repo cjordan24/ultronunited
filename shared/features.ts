@@ -1,0 +1,87 @@
+// The honest capability ledger. The UI renders this verbatim so that nothing planned
+// is ever presented as working. Update it in the same commit that ships a capability.
+
+export type ModuleKey = 'projects' | 'prompt-lab' | 'agent-hq' | 'mission-monitor' | 'history' | 'policies';
+
+export interface Feature {
+  module: ModuleKey;
+  name: string;
+  phase: 1 | 2 | 3 | 4 | 5 | 6;
+  status: 'implemented' | 'planned';
+}
+
+export const MODULES: { key: ModuleKey; label: string; summary: string }[] = [
+  { key: 'projects', label: 'Projects', summary: 'Registered local Git repositories and what Mission Control knows about each.' },
+  { key: 'prompt-lab', label: 'Prompt Lab', summary: 'Turn a raw prompt into a structured, scope-bounded assignment.' },
+  { key: 'agent-hq', label: 'Agent HQ', summary: 'Permanent agent definitions, exportable in Claude Code formats.' },
+  { key: 'mission-monitor', label: 'Mission Monitor', summary: 'Live supervision of managed Claude Code sessions.' },
+  { key: 'history', label: 'History', summary: 'Handoffs and the long-term project record.' },
+  { key: 'policies', label: 'Rules & Policies', summary: 'The standing constitution, project rules, and resource profiles.' },
+];
+
+export const ROADMAP: { phase: Feature['phase']; title: string }[] = [
+  { phase: 1, title: 'Foundation and Project Registry' },
+  { phase: 2, title: 'Prompt Intelligence and Agent Factory' },
+  { phase: 3, title: 'Scope and Regression Enforcement' },
+  { phase: 4, title: 'Historian and Visual Documentation' },
+  { phase: 5, title: 'Live Claude Code Supervision' },
+  { phase: 6, title: 'Advanced Multi-Agent Orchestration' },
+];
+
+export const CURRENT_PHASE = 1;
+
+const f = (module: ModuleKey, phase: Feature['phase'], name: string): Feature => ({
+  module,
+  name,
+  phase,
+  status: phase <= CURRENT_PHASE ? 'implemented' : 'planned',
+});
+
+export const FEATURES: Feature[] = [
+  f('projects', 1, 'Register, reopen, edit, and remove local Git repositories'),
+  f('projects', 1, 'Read-only repository scan: branch, HEAD, package scripts, test frameworks, Claude Code config'),
+  f('projects', 1, 'Architecture summary, design conventions, known failures, active phase'),
+  f('projects', 4, 'Feature inventory and duplicate/obsolete implementation detection'),
+
+  f('prompt-lab', 1, 'Original prompt preserved byte-for-byte and immutable'),
+  f('prompt-lab', 1, 'Manually structured assignment with user vs. Mission Control provenance on every item'),
+  f('prompt-lab', 1, 'Relevant-file verification against the repository'),
+  f('prompt-lab', 1, 'Markdown and JSON assignment export'),
+  f('prompt-lab', 2, 'Automatic prompt analysis (LLM-assisted, deterministic where possible)'),
+  f('prompt-lab', 2, 'Scope-change requests for work beyond the approved assignment'),
+  f('prompt-lab', 2, 'Subagent Deployment Instructions export'),
+
+  f('agent-hq', 1, 'Nine permanent agent definitions: inspect and export (Markdown agent file, JSON manifest)'),
+  f('agent-hq', 2, 'Dynamic Agent Factory: smallest-team temporary specialists per assignment'),
+  f('agent-hq', 2, 'Editing permanent agents and installing them into a project (reversible)'),
+  f('agent-hq', 5, 'Launching agents in managed sessions'),
+
+  f('mission-monitor', 3, 'Recorded test executions with failure classification and retry limits'),
+  f('mission-monitor', 3, 'Scope-violation detection via hooks and an external policy engine'),
+  f('mission-monitor', 5, 'Managed Claude Code sessions with live event stream'),
+  f('mission-monitor', 5, 'Measured token, cost, and duration tracking against budgets'),
+  f('mission-monitor', 6, 'Worktree-isolated multi-agent orchestration'),
+
+  f('history', 1, 'Initial and final handoff templates: create, edit, export as Markdown'),
+  f('history', 4, 'Git history reading, commit and release comparison'),
+  f('history', 4, 'Architectural decision records, known bugs, failed approaches'),
+  f('history', 4, 'Screenshot baselines, before/after comparison, visual diffing, galleries'),
+  f('history', 5, 'Final handoffs populated from recorded execution evidence'),
+
+  f('policies', 1, 'Standing Project Constitution: 17 global rules, view, edit, enable/disable'),
+  f('policies', 1, 'Project-specific rules: add, edit, remove'),
+  f('policies', 1, 'Economy / Balanced / Thorough profile definitions (advisory)'),
+  f('policies', 3, 'Deterministic enforcement through Claude Code hooks'),
+  f('policies', 5, 'Budget and approval-threshold enforcement by the execution supervisor'),
+];
+
+export const EXECUTION_STATES = [
+  'Draft', 'Planned', 'Awaiting Approval', 'Running', 'Blocked', 'Verifying', 'Completed', 'Cancelled', 'Failed',
+] as const;
+
+// Advisory until the Phase 5 supervisor can enforce them. Numbers are starting defaults, not measurements.
+export const RESOURCE_PROFILE_DEFS = [
+  { key: 'economy', label: 'Economy', maxAgents: 1, retryLimit: 1, testing: 'Static validation and targeted unit tests only.', models: 'Lightweight model for everything except implementation.' },
+  { key: 'balanced', label: 'Balanced', maxAgents: 3, retryLimit: 2, testing: 'Targeted tests; integration tests when shared code changes.', models: 'Lightweight for classification, coding model for implementation.' },
+  { key: 'thorough', label: 'Thorough', maxAgents: 5, retryLimit: 3, testing: 'Targeted through end-to-end; full suite when architecture, persistence, or security changes.', models: 'Higher-capability model permitted for complex reasoning.' },
+] as const;

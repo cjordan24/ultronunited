@@ -1,0 +1,36 @@
+
+Running 19 tests using 1 worker
+
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:10:1 › six navigation areas, each stating what is implemented and planned (942ms)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:21:1 › Mission Monitor shows no fabricated activity (215ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:28:1 › register a project, edit it, and reopen it after a reload (785ms)
+  ✘   4 [flow] › tests/e2e/flow.spec.ts:56:1 › view and edit global and project-specific policies (30.0s)
+  -   5 [flow] › tests/e2e/flow.spec.ts:78:1 › inspect and export permanent agents
+  -   6 [flow] › tests/e2e/flow.spec.ts:92:1 › enter a prompt, structure it, and export the assignment with the original preserved
+  -   7 [flow] › tests/e2e/flow.spec.ts:128:1 › create a handoff from the template and export it
+
+
+  1) [flow] › tests/e2e/flow.spec.ts:56:1 › view and edit global and project-specific policies ─────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.fill: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByLabel('Rule', { exact: true })
+
+
+      69 |   await expect(page.getByText('No project rules yet')).toBeVisible();
+      70 |   await page.getByLabel('Title').fill('No new dependencies');
+    > 71 |   await page.getByLabel('Rule', { exact: true }).fill('Do not add an npm dependency without approval.');
+         |                                                  ^
+      72 |   await page.getByLabel('Category').selectOption('approval');
+      73 |   await page.getByRole('button', { name: 'Add rule' }).click();
+      74 |   await expect(page.locator('.rule')).toHaveCount(1);
+        at /Users/chrisjordan/Desktop/codestar-mission-control/tests/e2e/flow.spec.ts:71:50
+
+    Error Context: test-results/flow-view-and-edit-global-and-project-specific-policies-flow/error-context.md
+
+  1 failed
+    [flow] › tests/e2e/flow.spec.ts:56:1 › view and edit global and project-specific policies ──────
+  15 did not run
+  3 passed (35.3s)

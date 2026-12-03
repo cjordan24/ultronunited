@@ -1,0 +1,35 @@
+
+Running 19 tests using 1 worker
+
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:10:1 › six navigation areas, each stating what is implemented and planned (690ms)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:21:1 › Mission Monitor shows no fabricated activity (223ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:28:1 › register a project, edit it, and reopen it after a reload (769ms)
+  ✓   4 [flow] › tests/e2e/flow.spec.ts:56:1 › view and edit global and project-specific policies (571ms)
+  ✓   5 [flow] › tests/e2e/flow.spec.ts:78:1 › inspect and export permanent agents (398ms)
+  ✘   6 [flow] › tests/e2e/flow.spec.ts:92:1 › enter a prompt, structure it, and export the assignment with the original preserved (381ms)
+  -   7 [flow] › tests/e2e/flow.spec.ts:128:1 › create a handoff from the template and export it
+
+
+  1) [flow] › tests/e2e/flow.spec.ts:92:1 › enter a prompt, structure it, and export the assignment with the original preserved 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "Add a CSV export button to the reports page.·
+      Keep the existing PDF export working.  "
+    Received: ""
+
+       97 |   await page.getByRole('button', { name: 'Save prompt and start structuring' }).click();
+       98 |
+    >  99 |   expect(await page.getByLabel('Original prompt').textContent()).toBe(PROMPT); // leading/trailing whitespace intact
+          |                                                                  ^
+      100 |   // The project rule added earlier arrives as a recommendation, not as a user requirement.
+      101 |   const approvals = page.locator('.section', { hasText: 'Conditions requiring user approval' });
+      102 |   await expect(approvals.locator('.badge.mc')).toHaveCount(3);
+        at /Users/chrisjordan/Desktop/codestar-mission-control/tests/e2e/flow.spec.ts:99:66
+
+    Error Context: test-results/flow-enter-a-prompt-struct-c7f45-with-the-original-preserved-flow/error-context.md
+
+  1 failed
+    [flow] › tests/e2e/flow.spec.ts:92:1 › enter a prompt, structure it, and export the assignment with the original preserved 
+  13 did not run
+  5 passed (5.9s)

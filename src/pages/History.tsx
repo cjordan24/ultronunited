@@ -1,0 +1,119 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { HANDOFF_TEMPLATES, type Assignment, type Handoff, type Project } from '../../shared/schemas.ts';
+import { api, get } from '../api.ts';
+import { Empty, ErrorNote, Field, ModuleHeader, useData, when } from '../ui.tsx';
+
+export function History() {
+  const { data: handoffs, error, reload } = useData(() => get<Handoff[]>('/handoffs'));
+  const { data: projects } = useData(() => get<Project[]>('/projects'));
+  const { data: assignments } = useData(() => get<Assignment[]>('/assignments'));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const selected = handoffs?.find((h) => h.id === selectedId) ?? null;
+
+  async function create(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    try {
+      const created = await api<Handoff>('POST', '/handoffs', {
+        projectId: form.get('projectId'), assignmentId: form.get('assignmentId') || null, kind: form.get('kind'), title: form.get('title'),
+      });
+      setFormError(null);
+      setCreating(false);
+      setSelectedId(created.id);
+      reload();
+    } catch (err) {
+      setFormError((err as Error).message);
+    }
+  }
+
+  const noProjects = projects?.length === 0;
+
+  return (
+    <>
+      <ModuleHeader module="history" actions={!noProjects && <button className="btn primary" onClick={() => setCreating((c) => !c)}>{creating ? 'Cancel' : 'New handoff'}</button>} />
+      <div className="notice">
+        Handoffs are written by hand from a fixed template. Mission Control fills in only what a linked assignment already records; it does not yet read Git history, test runs, or screenshots.
+      </div>
+      <ErrorNote error={error} />
+
+      {creating && (
+        <form className="panel" onSubmit={create}>
+          <h2>New handoff</h2>
+          <Field label="Title"><input type="text" name="title" required maxLength={160} /></Field>
+          <Field label="Project">
+            <select name="projectId" required defaultValue={localStorage.getItem('mc.project') ?? ''}>
+              {projects?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Template">
+            <select name="kind">
+              <option value="initial">Initial assignment handoff ({HANDOFF_TEMPLATES.initial.length} sections)</option>
+              <option value="final">Final execution handoff ({HANDOFF_TEMPLATES.final.length} sections)</option>
+            </select>
+          </Field>
+          <Field label="Linked assignment" hint="Optional. Its recorded objectives are copied in.">
+            <select name="assignmentId">
+              <option value="">None</option>
+              {assignments?.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+            </select>
+          </Field>
+          <ErrorNote error={formError} />
+          <button className="btn primary" type="submit">Create handoff</button>
+        </form>
+      )}
+
+      {noProjects && <Empty title="Register a project first">A handoff belongs to a project. Add one under Projects.</Empty>}
+      {handoffs?.length === 0 && !noProjects && !creating && <Empty title="No handoffs yet">Create an initial handoff when an assignment starts and a final one when it ends.</Empty>}
+
+      {handoffs && handoffs.length > 0 && (
+        <div className="split">
+          <ul className="list" aria-label="Handoffs">
+            {handoffs.map((h) => (
+              <li key={h.id}>
+                <button aria-pressed={h.id === selectedId} onClick={() => setSelectedId(h.id)}>
+                  <strong>{h.title}</strong>
+                  <small>{h.kind === 'initial' ? 'Initial' : 'Final'} · {projects?.find((p) => p.id === h.projectId)?.name}</small>
+                  <small>{when(h.updatedAt)}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {selected
+            ? <HandoffEditor key={selected.id} handoff={selected} onSaved={reload} onDeleted={() => { setSelectedId(null); reload(); }} />
+            : <Empty title="Select a handoff">Open one to edit or export it.</Empty>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function HandoffEditor({ handoff, onSaved, onDeleted }: { handoff: Handoff; onSaved: () => void; onDeleted: () => void }) {
+  const [sections, setSections] = useState(handoff.sections);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  useEffect(() => setSections(handoff.sections), [handoff.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dirty = JSON.stringify(sections) !== JSON.stringify(handoff.sections);
+
+  return (
+    <section className="panel">
+      <div className="row">
+        <h2 className="grow">{handoff.title}</h2>
+        <span className="badge planned">{handoff.kind === 'initial' ? 'Initial handoff' : 'Final handoff'}</span>
+      </div>
+      {HANDOFF_TEMPLATES[handoff.kind].map((s) => (
+        <Field key={s.key} label={s.label}>
+          <textarea rows={3} value={sections[s.key] ?? ''} placeholder="Not recorded" onChange={(e) => setSections({ ...sections, [s.key]: e.target.value })} />
+        </Field>
+      ))}
+      <ErrorNote error={error} />
+      <div className="row">
+        <button className="btn primary" disabled={!dirty} onClick={() => api('PATCH', `/handoffs/${handoff.id}`, { sections }).then(() => { setError(null); setStatus('Saved.'); onSaved(); }, (e: Error) => setError(e.message))}>Save handoff</button>
+        <a className="btn" href={`/api/handoffs/${handoff.id}/export.md?download`}>Download Markdown</a>
+        <span className="muted grow" role="status">{dirty ? 'Unsaved changes. Save before exporting.' : status}</span>
+        <button className="btn danger" onClick={() => { if (confirm(`Delete the handoff "${handoff.title}"?`)) api('DELETE', `/handoffs/${handoff.id}`).then(onDeleted, (e: Error) => setError(e.message)); }}>Delete handoff</button>
+      </div>
+    </section>
+  );
+}
