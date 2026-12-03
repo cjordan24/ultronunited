@@ -1,0 +1,91 @@
+{
+  "note": "Real model analysis through the app's own server code, against a throwaway database and sample repository. Usage figures are what the API reported; cost is usage multiplied by the list prices in shared/schemas.ts. Each call was made once and not retried. The sample prompt is fixed in scripts/real-analysis-check.ts.",
+  "ranAt": "2026-12-03T18:22:33.363Z",
+  "node": "v26.13.1",
+  "platform": "darwin x64",
+  "runs": [
+    {
+      "requestedModel": "claude-haiku-5-5",
+      "httpStatus": 200,
+      "status": "ok",
+      "error": null,
+      "modelReportedByApi": "claude-haiku-5-5",
+      "usageReportedByApi": {
+        "inputTokens": 2353,
+        "outputTokens": 1141,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "computedCostUsd": 0.0008058,
+      "estimateShownBeforeSending": {
+        "inputTokens": 1133,
+        "lowUsd": 0.0008633,
+        "highUsd": 0.0031133000000000003
+      },
+      "capUsd": 1,
+      "durationMs": 8137,
+      "startedAt": "2026-12-03T18:22:16.412Z",
+      "recommendationsAdded": 42,
+      "itemsPerSection": {
+        "approvalConditions": 5,
+        "explicitObjectives": 4,
+        "impliedRequirements": 4,
+        "assumptions": 3,
+        "affectedAreas": 2,
+        "relevantFiles": 1,
+        "tasks": 6,
+        "exclusions": 3,
+        "protectedFunctionality": 3,
+        "requiredSpecialists": 1,
+        "dependencies": 3,
+        "testingStrategy": 3,
+        "acceptanceCriteria": 4,
+        "visualEvidence": 2
+      },
+      "everyItemTaggedMissionControl": true,
+      "suggestions": 1
+    },
+    {
+      "requestedModel": "claude-sonnet-5-5",
+      "httpStatus": 200,
+      "status": "ok",
+      "error": null,
+      "modelReportedByApi": "claude-sonnet-5-5",
+      "usageReportedByApi": {
+        "inputTokens": 2353,
+        "outputTokens": 1065,
+        "cacheReadInputTokens": 0,
+        "cacheCreationInputTokens": 0
+      },
+      "computedCostUsd": 0.015356,
+      "estimateShownBeforeSending": {
+        "inputTokens": 1133,
+        "lowUsd": 0.017266,
+        "highUsd": 0.062266
+      },
+      "capUsd": 1,
+      "durationMs": 8761,
+      "startedAt": "2026-12-03T18:22:24.591Z",
+      "recommendationsAdded": 39,
+      "itemsPerSection": {
+        "approvalConditions": 5,
+        "explicitObjectives": 4,
+        "impliedRequirements": 3,
+        "assumptions": 3,
+        "affectedAreas": 2,
+        "relevantFiles": 1,
+        "tasks": 6,
+        "exclusions": 3,
+        "protectedFunctionality": 3,
+        "requiredSpecialists": 2,
+        "dependencies": 2,
+        "testingStrategy": 2,
+        "acceptanceCriteria": 4,
+        "visualEvidence": 1
+      },
+      "everyItemTaggedMissionControl": true,
+      "suggestions": 2
+    }
+  ],
+  "totalComputedCostUsd": 0.0161618
+}
