@@ -8,7 +8,11 @@ import { AnalysisPanel, ScopeRequests } from './Analysis.tsx';
 export function PromptLab() {
   const { data: assignments, error, reload } = useData(() => get<Assignment[]>('/assignments'));
   const { data: projects } = useData(() => get<Project[]>('/projects'));
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const requested = sessionStorage.getItem('mc.open-assignment'); // set when a mission is opened from the orb
+    sessionStorage.removeItem('mc.open-assignment');
+    return requested;
+  });
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const selected = assignments?.find((a) => a.id === selectedId) ?? null;

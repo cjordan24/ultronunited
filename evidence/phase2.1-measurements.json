@@ -1,0 +1,6 @@
+{
+  "note": "Headless Chromium on the build machine, 1440x900, orb overview idle for 3 seconds. Browser frame callbacks per second; the orb itself repaints at most every 30 ms.",
+  "fps": 46,
+  "domNodes": 168,
+  "canvasPixels": 586756
+}

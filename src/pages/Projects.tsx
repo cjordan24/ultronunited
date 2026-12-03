@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Project } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
+import { store } from '../state.ts';
 import { Empty, ErrorNote, Field, ModuleHeader, useData, when } from '../ui.tsx';
 
 const NOTES = [
@@ -18,7 +19,7 @@ export function Projects() {
   const selected = projects?.find((p) => p.id === selectedId) ?? null;
 
   async function open(id: string) {
-    localStorage.setItem('mc.project', id);
+    store('mc.project', id); // also tells the project switcher in the top bar
     setSelectedId(id);
     await api('POST', `/projects/${id}/open`);
     reload();

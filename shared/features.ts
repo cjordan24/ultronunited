@@ -13,7 +13,7 @@ export interface Feature {
 export const MODULES: { key: ModuleKey; label: string; summary: string }[] = [
   { key: 'projects', label: 'Projects', summary: 'Registered local Git repositories and what Mission Control knows about each.' },
   { key: 'prompt-lab', label: 'Prompt Lab', summary: 'Turn a raw prompt into a structured, scope-bounded assignment.' },
-  { key: 'agent-hq', label: 'Agent HQ', summary: 'Permanent agent definitions, exportable in Claude Code formats.' },
+  { key: 'agent-hq', label: 'Agent HQ', summary: 'The agent constellation, the team factory, and exports in Claude Code formats.' },
   { key: 'mission-monitor', label: 'Mission Monitor', summary: 'Live supervision of managed Claude Code sessions.' },
   { key: 'history', label: 'History', summary: 'Handoffs and the long-term project record.' },
   { key: 'policies', label: 'Rules & Policies', summary: 'The standing constitution, project rules, and resource profiles.' },
@@ -41,6 +41,7 @@ export const FEATURES: Feature[] = [
   f('projects', 1, 'Register, reopen, edit, and remove local Git repositories'),
   f('projects', 1, 'Read-only repository scan: branch, HEAD, package scripts, test frameworks, Claude Code config'),
   f('projects', 1, 'Architecture summary, design conventions, known failures, active phase'),
+  f('projects', 2, 'Orb overview: fields, agents and core as one navigable map, with a project switcher, search and settings'),
   f('projects', 4, 'Feature inventory and duplicate/obsolete implementation detection'),
 
   f('prompt-lab', 1, 'Original prompt preserved byte-for-byte and immutable'),
@@ -50,14 +51,17 @@ export const FEATURES: Feature[] = [
   f('prompt-lab', 2, 'Deterministic pre-pass: file paths, identifiers, project context, approval-sensitive wording (no model needed)'),
   f('prompt-lab', 2, 'Model analysis with a Sonnet 5.5 / Haiku 5.5 switch, a hard spending cap, and reported token usage (needs ANTHROPIC_API_KEY)'),
   f('prompt-lab', 2, 'Scope-change requests for work beyond the approved assignment'),
+  f('prompt-lab', 2, 'Mission flow from the orb: prompt, pre-pass or model analysis, branch review with accept and decline, team, export'),
 
   f('agent-hq', 1, 'Nine permanent agent definitions: inspect and export (Markdown agent file, JSON manifest)'),
+  f('agent-hq', 2, 'Agent constellation: positions and links computed from the definitions (inferred, not observed)'),
   f('agent-hq', 2, 'Dynamic Agent Factory: smallest-team temporary specialists per assignment'),
   f('agent-hq', 2, 'Subagent Deployment Instructions export'),
   f('agent-hq', 2, 'Editing permanent agents (supervisors cannot be given Edit or Write)'),
   f('agent-hq', 3, 'Installing agents into a project (reversible)'),
   f('agent-hq', 5, 'Launching agents in managed sessions'),
 
+  f('mission-monitor', 2, 'Planning status from stored records: analysis, accepted items, team, pending decisions (no execution data)'),
   f('mission-monitor', 3, 'Recorded test executions with failure classification and retry limits'),
   f('mission-monitor', 3, 'Scope-violation detection via hooks and an external policy engine'),
   f('mission-monitor', 5, 'Managed Claude Code sessions with live event stream'),
@@ -66,6 +70,7 @@ export const FEATURES: Feature[] = [
 
   f('history', 1, 'Initial and final handoff templates: create, edit, export as Markdown'),
   f('history', 2, 'Audit log of every change made through Mission Control'),
+  f('history', 2, 'Timeline per mission from stored records: prompt, analyses, scope decisions, handoffs'),
   f('history', 4, 'Git history reading, commit and release comparison'),
   f('history', 4, 'Architectural decision records, known bugs, failed approaches'),
   f('history', 4, 'Screenshot baselines, before/after comparison, visual diffing, galleries'),
@@ -74,6 +79,7 @@ export const FEATURES: Feature[] = [
   f('policies', 1, 'Standing Project Constitution: 17 global rules, view, edit, enable/disable'),
   f('policies', 1, 'Project-specific rules: add, edit, remove'),
   f('policies', 1, 'Economy / Balanced / Thorough profile definitions (advisory)'),
+  f('policies', 2, 'Rules grouped by category'),
   f('policies', 3, 'Deterministic enforcement through Claude Code hooks'),
   f('policies', 5, 'Budget and approval-threshold enforcement by the execution supervisor'),
 ];

@@ -1,0 +1,36 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ❯ tests/unit/topology.test.ts (6 tests | 1 failed) 18ms
+   ✓ orb topology > is deterministic and adds no agents of its own 3ms
+   ✓ orb topology > keeps the Project Manager at the centre and every node inside the orb, clear of the others 2ms
+   ✓ orb topology > places agents by what their definitions say, so shared agents sit between fields 2ms
+   ✓ orb topology > uses irregular field anchors: no two the same distance apart around the orb 1ms
+   ✓ orb topology > labels every link as named in a definition or inferred from roles 1ms
+   × orb topology > shows a temporary specialist only when a team supplies one, marked as such 8ms
+     → expected 'plan' to be 'build' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/topology.test.ts > orb topology > shows a temporary specialist only when a team supplies one, marked as such
+AssertionError: expected 'plan' to be 'build' // Object.is equality
+
+Expected: "build"
+Received: "plan"
+
+ ❯ tests/unit/topology.test.ts:66:32
+     64|     const added = withTeam.nodes.filter((n) => n.kind === 'specialist'…
+     65|     expect(added.map((n) => n.id)).toEqual([specialist.id]);
+     66|     expect(added[0].fields[0]).toBe('build');
+       |                                ^
+     67|     expect(withTeam.nodes.filter((n) => n.kind !== 'specialist').map((…
+     68|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  11:21:30
+   Duration  632ms (transform 70ms, setup 0ms, collect 78ms, tests 18ms, environment 0ms, prepare 105ms)
+

@@ -1,0 +1,102 @@
+
+Running 14 tests using 1 worker
+
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:11:1 › six navigation areas, each stating what is implemented and planned (980ms)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:22:1 › Mission Monitor shows no fabricated activity (271ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:39:1 › register a project, edit it, and reopen it after a reload (880ms)
+  ✓   4 [flow] › tests/e2e/flow.spec.ts:67:1 › view and edit global and project-specific policies (832ms)
+  ✓   5 [flow] › tests/e2e/flow.spec.ts:89:1 › inspect and export permanent agents (769ms)
+  ✓   6 [flow] › tests/e2e/flow.spec.ts:103:1 › enter a prompt, structure it, and export the assignment with the original preserved (826ms)
+  ✓   7 [flow] › tests/e2e/flow.spec.ts:141:1 › create a handoff from the template and export it (614ms)
+  ✓   8 [flow] › tests/e2e/flow.spec.ts:164:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (790ms)
+  ✓   9 [flow] › tests/e2e/flow.spec.ts:204:1 › raise, approve, and decline scope-change requests, with each outcome in the export (873ms)
+  ✓  10 [flow] › tests/e2e/flow.spec.ts:233:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (923ms)
+  ✓  11 [flow] › tests/e2e/flow.spec.ts:255:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (1.1s)
+  ✓  12 [orb] › tests/e2e/orb.spec.ts:281:3 › phone › portrait: touch targets, a foldable inspector sheet, and the tab bar always reachable (849ms)
+  ✘  13 [orb] › tests/e2e/orb.spec.ts:300:3 › phone › landscape: the orb and the mission review fit without sideways scrolling (30.0s)
+  -  14 [orb] › tests/e2e/orb.spec.ts:312:1 › measured: idle frame rate and page weight of the overview (recorded, not a target)
+
+
+  1) [orb] › tests/e2e/orb.spec.ts:300:3 › phone › landscape: the orb and the mission review fit without sideways scrolling 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.tap: Test timeout of 30000ms exceeded.
+    Call log:
+      - waiting for getByRole('list', { name: 'Agents', exact: true }).getByRole('button', { name: /^UI\/UX Director/ })
+        - locator resolved to <button type="button" aria-pressed="false" aria-label="UI/UX Director, permanent agent, Design & Build">…</button>
+      - attempting tap action
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <button type="button" aria-pressed="false" aria-label="Software Architect, permanent agent, Design & Build and Plan and Memory">…</button> from <li class="orb-node permanent">…</li> subtree intercepts pointer events
+        - retrying tap action
+        - waiting 20ms
+        - waiting for element to be visible, enabled and stable
+        - element is visible, enabled and stable
+        - scrolling into view if needed
+        - done scrolling
+        - <button type="button" aria-pressed="false" aria-label="Software Architect, permanent agent, Design & Build and Plan and Memory">…</button> from <li class="orb-node permanent">…</li> subtree intercepts pointer events
+      2 × retrying tap action
+          - waiting 100ms
+          - waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <header class="topbar">…</header> intercepts pointer events
+      13 × retrying tap action
+           - waiting 500ms
+           - waiting for element to be visible, enabled and stable
+           - element is visible, enabled and stable
+           - scrolling into view if needed
+           - done scrolling
+           - <button type="button" aria-pressed="false" aria-label="Software Architect, permanent agent, Design & Build and Plan and Memory">…</button> from <li class="orb-node permanent">…</li> subtree intercepts pointer events
+         - retrying tap action
+           - waiting 500ms
+           - waiting for element to be visible, enabled and stable
+           - element is visible, enabled and stable
+           - scrolling into view if needed
+           - done scrolling
+           - <button type="button" aria-pressed="false" aria-label="Software Architect, permanent agent, Design & Build and Plan and Memory">…</button> from <li class="orb-node permanent">…</li> subtree intercepts pointer events
+         - retrying tap action
+           - waiting 500ms
+           - waiting for element to be visible, enabled and stable
+           - element is visible, enabled and stable
+           - scrolling into view if needed
+           - done scrolling
+           - <header class="topbar">…</header> intercepts pointer events
+         - retrying tap action
+           - waiting 500ms
+           - waiting for element to be visible, enabled and stable
+           - element is visible, enabled and stable
+           - scrolling into view if needed
+           - done scrolling
+           - <header class="topbar">…</header> intercepts pointer events
+      2 × retrying tap action
+          - waiting 500ms
+          - waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <button type="button" aria-pressed="false" aria-label="Software Architect, permanent agent, Design & Build and Plan and Memory">…</button> from <li class="orb-node permanent">…</li> subtree intercepts pointer events
+      - retrying tap action
+        - waiting 500ms
+        - waiting for element to be visible, enabled and stable
+
+
+      302 |     await page.goto('/');
+      303 |     await noOverflow(page);
+    > 304 |     await agents(page).getByRole('button', { name: /^UI\/UX Director/ }).tap();
+          |                                                                          ^
+      305 |     await expect(page.getByRole('region', { name: 'UI/UX Director inspector' })).toBeVisible();
+      306 |     await page.goto(`/#/mission/${await missionId(page, TITLE)}`);
+      307 |     await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
+        at /Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/orb.spec.ts:304:74
+
+    Error Context: test-results/orb-phone-landscape-the-or-74450--without-sideways-scrolling-orb/error-context.md
+
+  1 failed
+    [orb] › tests/e2e/orb.spec.ts:300:3 › phone › landscape: the orb and the mission review fit without sideways scrolling 
+  1 did not run
+  12 passed (43.6s)

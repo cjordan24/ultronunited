@@ -42,7 +42,12 @@ export function Policies() {
       <section className="panel">
         <h2>{projectId ? 'Project-specific rules' : 'Standing Project Constitution'}</h2>
         {rules?.length === 0 && <Empty title="No project rules yet">Rules added here apply to this project in addition to the global constitution.</Empty>}
-        {rules?.map((r) => <Rule key={r.id + r.updatedAt} rule={r} onChange={reload} />)}
+        {POLICY_CATEGORIES.filter((c) => rules?.some((r) => r.category === c)).map((category) => (
+          <div key={category} role="group" aria-label={`${category} rules`}>
+            <h3>{category} · {rules!.filter((r) => r.category === category).length}</h3>
+            {rules!.filter((r) => r.category === category).map((r) => <Rule key={r.id + r.updatedAt} rule={r} onChange={reload} />)}
+          </div>
+        ))}
       </section>
 
       {projectId && (
@@ -59,7 +64,7 @@ export function Policies() {
       )}
 
       <section className="panel">
-        <h2>Resource profiles</h2>
+        <div className="row"><h2 className="grow">Resource profiles</h2><span className="badge planned">Advisory · not enforced</span></div>
         <p className="muted">Starting defaults chosen per assignment. Advisory only: nothing enforces them until the execution supervisor exists (Phase 5).</p>
         <div className="scroll-x">
           <table>

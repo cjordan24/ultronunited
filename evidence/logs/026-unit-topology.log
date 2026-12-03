@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ✓ tests/unit/topology.test.ts (6 tests) 11ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  11:21:41
+   Duration  612ms (transform 76ms, setup 0ms, collect 83ms, tests 11ms, environment 0ms, prepare 97ms)
+

@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { HANDOFF_TEMPLATES, type Assignment, type AuditEntry, type Handoff, type Project } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
+import { useProjectId } from '../state.ts';
 import { Empty, ErrorNote, Field, ModuleHeader, useData, when } from '../ui.tsx';
+import { useMissionRecords } from './records.ts';
 
 export function History() {
   const { data: handoffs, error, reload } = useData(() => get<Handoff[]>('/handoffs'));
@@ -85,8 +87,43 @@ export function History() {
             : <Empty title="Select a handoff">Open one to edit or export it.</Empty>}
         </div>
       )}
+      <Timeline handoffs={handoffs ?? []} />
       <AuditLog />
     </>
+  );
+}
+
+// A branch per mission, built from stored records only: when the prompt was saved, each analysis
+// run, each scope request and decision, each handoff. No Git history and no test results are read.
+function Timeline({ handoffs }: { handoffs: Handoff[] }) {
+  const [projectId] = useProjectId();
+  const { data: records, error } = useMissionRecords(projectId);
+  return (
+    <section className="panel" style={{ marginTop: '1rem' }} aria-label="Timeline">
+      <h2>Timeline</h2>
+      <p className="muted">What was recorded for each mission{projectId ? ' in the selected project' : ''}, oldest first within a mission. Only events stored by this app appear.</p>
+      <ErrorNote error={error} />
+      {records?.length === 0 && <p className="muted">No missions yet.</p>}
+      <ul className="timeline">
+        {records?.map(({ mission, analyses, requests }) => {
+          const events = [
+            { at: mission.createdAt, text: 'Prompt saved' },
+            ...analyses.map((a) => ({ at: a.createdAt, text: a.status === 'ok'
+              ? `${a.kind === 'prepass' ? 'Pre-pass' : a.kind === 'llm' ? `Model analysis (${a.model})` : `Specialist defined by model (${a.model})`}: ${a.added} recommendation${a.added === 1 ? '' : 's'} added${a.costUsd !== null ? `, computed cost $${a.costUsd.toFixed(4)}` : ''}`
+              : `${a.kind === 'prepass' ? 'Pre-pass' : 'Model call'} failed: ${a.error}` })),
+            ...requests.map((r) => ({ at: r.createdAt, text: `Scope change requested: ${r.description}` })),
+            ...requests.filter((r) => r.decidedAt).map((r) => ({ at: r.decidedAt!, text: `Scope change ${r.status}: ${r.description}` })),
+            ...handoffs.filter((h) => h.assignmentId === mission.id).map((h) => ({ at: h.createdAt, text: `${h.kind === 'initial' ? 'Initial' : 'Final'} handoff created: ${h.title}` })),
+          ].sort((a, b) => a.at.localeCompare(b.at));
+          return (
+            <li key={mission.id}>
+              <a href={`#/mission/${mission.id}`}><strong>{mission.title}</strong></a>
+              <ul aria-label={`Events for ${mission.title}`}>{events.map((e, i) => <li key={i}><time dateTime={e.at}>{when(e.at)}</time>{e.text}</li>)}</ul>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

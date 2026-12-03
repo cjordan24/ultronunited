@@ -1,0 +1,59 @@
+
+Running 23 tests using 1 worker
+
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:11:1 › six navigation areas, each stating what is implemented and planned (1.3s)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:22:1 › Mission Monitor shows no fabricated activity (278ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:39:1 › register a project, edit it, and reopen it after a reload (858ms)
+  ✓   4 [flow] › tests/e2e/flow.spec.ts:67:1 › view and edit global and project-specific policies (840ms)
+  ✓   5 [flow] › tests/e2e/flow.spec.ts:89:1 › inspect and export permanent agents (688ms)
+  ✓   6 [flow] › tests/e2e/flow.spec.ts:103:1 › enter a prompt, structure it, and export the assignment with the original preserved (828ms)
+  ✓   7 [flow] › tests/e2e/flow.spec.ts:141:1 › create a handoff from the template and export it (593ms)
+  ✓   8 [flow] › tests/e2e/flow.spec.ts:164:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (801ms)
+  ✓   9 [flow] › tests/e2e/flow.spec.ts:204:1 › raise, approve, and decline scope-change requests, with each outcome in the export (944ms)
+  ✓  10 [flow] › tests/e2e/flow.spec.ts:233:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (908ms)
+  ✓  11 [flow] › tests/e2e/flow.spec.ts:255:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (1.0s)
+  ✓  12 [orb] › tests/e2e/orb.spec.ts:20:1 › the orb is the landing view: six fields, nine agents, a core, and one click to each destination (1.4s)
+  ✓  13 [orb] › tests/e2e/orb.spec.ts:45:1 › a field opens into its agents; a shared agent is one definition in every field; back and home work (1.3s)
+  ✓  14 [orb] › tests/e2e/orb.spec.ts:81:1 › keyboard and search reach everything; dialogs close with Escape (1.1s)
+  ✓  15 [orb] › tests/e2e/orb.spec.ts:110:1 › an agent is canonical across views: the edit made in Agent HQ shows on the orb, and supervisors still cannot get Edit or Write (636ms)
+  ✓  16 [orb] › tests/e2e/orb.spec.ts:123:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export (1.5s)
+  ✘  17 [orb] › tests/e2e/orb.spec.ts:190:1 › a pending scope decision surfaces at the core and is final once made (5.6s)
+  -  18 [orb] › tests/e2e/orb.spec.ts:210:1 › switching project never mixes missions
+  -  19 [orb] › tests/e2e/orb.spec.ts:233:1 › Mission Monitor and History show stored records only, with nothing presented as execution
+  -  20 [orb] › tests/e2e/orb.spec.ts:254:1 › the orb stays usable with motion off and with no canvas at all
+  -  21 [orb] › tests/e2e/orb.spec.ts:278:3 › phone › portrait: touch targets, a foldable inspector sheet, and the tab bar always reachable
+  -  22 [orb] › tests/e2e/orb.spec.ts:297:3 › phone › landscape: the orb and the mission review fit without sideways scrolling
+  -  23 [orb] › tests/e2e/orb.spec.ts:309:1 › measured: idle frame rate and page weight of the overview (recorded, not a target)
+
+
+  1) [orb] › tests/e2e/orb.spec.ts:190:1 › a pending scope decision surfaces at the core and is final once made 
+
+    Error: expect(locator).toContainText(expected) failed
+
+    Locator: getByRole('list', { name: 'Outstanding decisions' })
+    Expected substring: "Scope-change request: Also restyle the login page"
+    Received string:    "2 recommendations to review in “Add a dark mode toggle to the settings page in src/App.tsx.”4 recommendations to review in “Release export”3 recommendations to review in “CSV export”"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toContainText" getByRole('list', { name: 'Outstanding decisions' }) with timeout 5000ms
+      - waiting for getByRole('list', { name: 'Outstanding decisions' })
+        14 × locator resolved to <ul class="tight" aria-label="Outstanding decisions">…</ul>
+           - unexpected value "2 recommendations to review in “Add a dark mode toggle to the settings page in src/App.tsx.”4 recommendations to review in “Release export”3 recommendations to review in “CSV export”"
+
+
+      195 |   await expect(page).toHaveURL(/#\/agent\/project-manager$/);
+      196 |   const waiting = page.getByRole('list', { name: 'Outstanding decisions' });
+    > 197 |   await expect(waiting).toContainText('Scope-change request: Also restyle the login page');
+          |                         ^
+      198 |   await waiting.getByRole('link', { name: 'Scope-change request' }).click();
+      199 |
+      200 |   const scope = page.getByRole('region', { name: 'Scope decisions' });
+        at /Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/orb.spec.ts:197:25
+
+    Error Context: test-results/orb-a-pending-scope-decisi-e78b9-core-and-is-final-once-made-orb/error-context.md
+
+  1 failed
+    [orb] › tests/e2e/orb.spec.ts:190:1 › a pending scope decision surfaces at the core and is final once made 
+  6 did not run
+  16 passed (24.9s)

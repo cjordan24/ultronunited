@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4399;
 
 // One real server with a throwaway database. The acceptance flow runs first and creates data;
-// the screenshot projects then capture every module at desktop and mobile sizes.
+// the orb journeys run next; the screenshot projects then capture every view at several sizes.
 export default defineConfig({
   testDir: 'tests/e2e',
   workers: 1,
@@ -16,7 +16,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'flow', testMatch: 'flow.spec.ts', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'desktop', testMatch: 'screenshots.spec.ts', dependencies: ['flow'], use: { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' } },
-    { name: 'mobile', testMatch: 'screenshots.spec.ts', dependencies: ['flow'], use: { ...devices['Pixel 7'], colorScheme: 'light' } },
+    { name: 'orb', testMatch: 'orb.spec.ts', dependencies: ['flow'], use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'desktop', testMatch: 'screenshots.spec.ts', dependencies: ['orb'], use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'mobile', testMatch: 'screenshots.spec.ts', dependencies: ['orb'], use: { ...devices['Pixel 7'] } },
+    { name: 'landscape', testMatch: 'screenshots.spec.ts', dependencies: ['orb'], use: { ...devices['Pixel 7 landscape'] } },
+    { name: 'reduced-motion', testMatch: 'screenshots.spec.ts', dependencies: ['orb'], use: { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' } },
   ],
 });

@@ -1,0 +1,127 @@
+
+Running 99 tests using 1 worker
+
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:11:1 › six navigation areas, each stating what is implemented and planned (985ms)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:22:1 › Mission Monitor shows no fabricated activity (288ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:39:1 › register a project, edit it, and reopen it after a reload (881ms)
+  ✓   4 [flow] › tests/e2e/flow.spec.ts:67:1 › view and edit global and project-specific policies (820ms)
+  ✓   5 [flow] › tests/e2e/flow.spec.ts:89:1 › inspect and export permanent agents (719ms)
+  ✓   6 [flow] › tests/e2e/flow.spec.ts:103:1 › enter a prompt, structure it, and export the assignment with the original preserved (825ms)
+  ✓   7 [flow] › tests/e2e/flow.spec.ts:141:1 › create a handoff from the template and export it (621ms)
+  ✓   8 [flow] › tests/e2e/flow.spec.ts:164:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (784ms)
+  ✓   9 [flow] › tests/e2e/flow.spec.ts:204:1 › raise, approve, and decline scope-change requests, with each outcome in the export (853ms)
+  ✓  10 [flow] › tests/e2e/flow.spec.ts:233:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (961ms)
+  ✓  11 [flow] › tests/e2e/flow.spec.ts:255:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (993ms)
+  ✓  12 [orb] › tests/e2e/orb.spec.ts:20:1 › the orb is the landing view: six fields, nine agents, a core, and one click to each destination (1.4s)
+  ✓  13 [orb] › tests/e2e/orb.spec.ts:45:1 › a field opens into its agents; a shared agent is one definition in every field; back and home work (1.4s)
+  ✓  14 [orb] › tests/e2e/orb.spec.ts:81:1 › keyboard and search reach everything; dialogs close with Escape (1.0s)
+  ✓  15 [orb] › tests/e2e/orb.spec.ts:110:1 › an agent is canonical across views: the edit made in Agent HQ shows on the orb, and supervisors still cannot get Edit or Write (721ms)
+  ✓  16 [orb] › tests/e2e/orb.spec.ts:123:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export (1.6s)
+  ✓  17 [orb] › tests/e2e/orb.spec.ts:190:1 › a pending scope decision surfaces at the core and is final once made (1.0s)
+
+  ✓  18 [orb] › tests/e2e/orb.spec.ts:210:1 › switching project never mixes missions (809ms)
+  ✓  19 [orb] › tests/e2e/orb.spec.ts:233:1 › Mission Monitor and History show stored records only, with nothing presented as execution (393ms)
+  ✓  20 [orb] › tests/e2e/orb.spec.ts:254:1 › the orb stays usable with motion off and with no canvas at all (2.9s)
+  ✓  21 [orb] › tests/e2e/orb.spec.ts:281:3 › phone › portrait: touch targets, a foldable inspector sheet, and the tab bar always reachable (860ms)
+  ✓  22 [orb] › tests/e2e/orb.spec.ts:300:3 › phone › landscape: the orb and the mission review fit without sideways scrolling (624ms)
+  ✓  23 [orb] › tests/e2e/orb.spec.ts:312:1 › measured: idle frame rate and page weight of the overview (recorded, not a target) (3.4s)
+  ✓  24 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › overview (2.2s)
+  ✓  25 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › field-plan (2.0s)
+  ✓  26 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › field-build (2.1s)
+  ✓  27 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › field-verify (2.0s)
+  ✓  28 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › field-release (2.0s)
+  ✓  29 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › field-memory (2.0s)
+  ✓  30 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › field-govern (2.1s)
+  ✓  31 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › agent-shared (2.2s)
+  ✓  32 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › core-decisions (2.1s)
+  ✓  33 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › mission-new (1.8s)
+  ✓  34 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › mission-review (2.2s)
+  ✓  35 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › agent-hq (2.4s)
+  ✓  36 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › prompt-lab (1.8s)
+  ✓  37 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › projects (1.8s)
+  ✓  38 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › mission-monitor (2.1s)
+  ✓  39 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › history (2.1s)
+  ✓  40 [desktop] › tests/e2e/screenshots.spec.ts:30:3 › policies (1.8s)
+  ✓  41 [desktop] › tests/e2e/screenshots.spec.ts:51:1 › mission-team (1.6s)
+  ✓  42 [desktop] › tests/e2e/screenshots.spec.ts:62:1 › pending-scope-decision (611ms)
+  ✓  43 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › overview (2.4s)
+  ✓  44 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › field-plan (2.4s)
+  ✓  45 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › field-build (2.5s)
+  ✓  46 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › field-verify (2.5s)
+  ✓  47 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › field-release (2.6s)
+  ✓  48 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › field-memory (2.5s)
+  ✓  49 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › field-govern (2.5s)
+  ✓  50 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › agent-shared (2.5s)
+  ✓  51 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › core-decisions (2.5s)
+  ✓  52 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › mission-new (1.9s)
+  ✓  53 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › mission-review (2.0s)
+  ✘  54 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › agent-hq (1.8s)
+  ✓  55 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › prompt-lab (1.9s)
+  ✓  56 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › projects (2.0s)
+  ✓  57 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › mission-monitor (2.1s)
+  ✓  58 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › history (2.0s)
+  ✓  59 [mobile] › tests/e2e/screenshots.spec.ts:30:3 › policies (2.0s)
+  ✓  60 [mobile] › tests/e2e/screenshots.spec.ts:51:1 › mission-team (2.1s)
+  -  61 [mobile] › tests/e2e/screenshots.spec.ts:62:1 › pending-scope-decision
+  ✓  62 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › overview (2.4s)
+  -  63 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › field-plan
+  ✓  64 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › field-build (2.9s)
+  -  65 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › field-verify
+  -  66 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › field-release
+  -  67 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › field-memory
+  -  68 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › field-govern
+  ✓  69 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › agent-shared (2.9s)
+  -  70 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › core-decisions
+  -  71 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › mission-new
+  ✓  72 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › mission-review (2.1s)
+  -  73 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › agent-hq
+  -  74 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › prompt-lab
+  -  75 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › projects
+  -  76 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › mission-monitor
+  -  77 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › history
+  -  78 [landscape] › tests/e2e/screenshots.spec.ts:30:3 › policies
+  -  79 [landscape] › tests/e2e/screenshots.spec.ts:51:1 › mission-team
+  -  80 [landscape] › tests/e2e/screenshots.spec.ts:62:1 › pending-scope-decision
+  ✓  81 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › overview (2.1s)
+  -  82 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › field-plan
+  ✓  83 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › field-build (2.1s)
+  -  84 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › field-verify
+  -  85 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › field-release
+  -  86 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › field-memory
+  -  87 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › field-govern
+  ✓  88 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › agent-shared (2.1s)
+  -  89 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › core-decisions
+  -  90 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › mission-new
+  ✓  91 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › mission-review (1.9s)
+  -  92 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › agent-hq
+  -  93 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › prompt-lab
+  -  94 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › projects
+  -  95 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › mission-monitor
+  -  96 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › history
+  -  97 [reduced-motion] › tests/e2e/screenshots.spec.ts:30:3 › policies
+  -  98 [reduced-motion] › tests/e2e/screenshots.spec.ts:51:1 › mission-team
+  -  99 [reduced-motion] › tests/e2e/screenshots.spec.ts:62:1 › pending-scope-decision
+
+
+  1) [mobile] › tests/e2e/screenshots.spec.ts:30:3 › agent-hq ──────────────────────────────────────
+
+    Error: expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0
+    Received:    9
+
+      42 |
+      43 |     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    > 44 |     expect(overflow).toBeLessThanOrEqual(0);
+         |                      ^
+      45 |
+      46 |     await page.screenshot({ path: `${OUT}/${project}-${v.name}.png` });
+      47 |     if (v.full && project === 'desktop') await page.screenshot({ path: `${OUT}/${project}-${v.name}-full.png`, fullPage: true });
+        at /Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/screenshots.spec.ts:44:22
+
+    Error Context: test-results/screenshots-agent-hq-mobile/error-context.md
+
+  1 failed
+    [mobile] › tests/e2e/screenshots.spec.ts:30:3 › agent-hq ───────────────────────────────────────
+  31 skipped
+  67 passed (2.2m)

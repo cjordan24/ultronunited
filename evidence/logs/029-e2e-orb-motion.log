@@ -1,0 +1,43 @@
+
+Running 15 tests using 1 worker
+
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:11:1 › six navigation areas, each stating what is implemented and planned (960ms)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:22:1 › Mission Monitor shows no fabricated activity (289ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:39:1 › register a project, edit it, and reopen it after a reload (873ms)
+  ✓   4 [flow] › tests/e2e/flow.spec.ts:67:1 › view and edit global and project-specific policies (862ms)
+  ✓   5 [flow] › tests/e2e/flow.spec.ts:89:1 › inspect and export permanent agents (718ms)
+  ✓   6 [flow] › tests/e2e/flow.spec.ts:103:1 › enter a prompt, structure it, and export the assignment with the original preserved (841ms)
+  ✓   7 [flow] › tests/e2e/flow.spec.ts:141:1 › create a handoff from the template and export it (647ms)
+  ✓   8 [flow] › tests/e2e/flow.spec.ts:164:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (816ms)
+  ✓   9 [flow] › tests/e2e/flow.spec.ts:204:1 › raise, approve, and decline scope-change requests, with each outcome in the export (847ms)
+  ✓  10 [flow] › tests/e2e/flow.spec.ts:233:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (875ms)
+  ✓  11 [flow] › tests/e2e/flow.spec.ts:255:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (981ms)
+  ✓  12 [orb] › tests/e2e/orb.spec.ts:254:1 › the orb stays usable with motion off and with no canvas at all (3.0s)
+  ✘  13 [orb] › tests/e2e/orb.spec.ts:281:3 › phone › portrait: touch targets, a foldable inspector sheet, and the tab bar always reachable (326ms)
+  -  14 [orb] › tests/e2e/orb.spec.ts:300:3 › phone › landscape: the orb and the mission review fit without sideways scrolling
+  -  15 [orb] › tests/e2e/orb.spec.ts:312:1 › measured: idle frame rate and page weight of the overview (recorded, not a target)
+
+
+  1) [orb] › tests/e2e/orb.spec.ts:281:3 › phone › portrait: touch targets, a foldable inspector sheet, and the tab bar always reachable 
+
+    Error: expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0
+    Received:    9
+
+      12 | test.describe.configure({ mode: 'serial' });
+      13 |
+    > 14 | const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+         |                                                                                                                                                         ^
+      15 | const main = (page: Page) => page.getByRole('main');
+      16 | const fields = (page: Page) => page.getByRole('list', { name: 'Functional fields' });
+      17 | const agents = (page: Page) => page.getByRole('list', { name: 'Agents', exact: true });
+        at noOverflow (/Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/orb.spec.ts:14:153)
+        at /Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/orb.spec.ts:283:5
+
+    Error Context: test-results/orb-phone-portrait-touch-t-d623b-he-tab-bar-always-reachable-orb/error-context.md
+
+  1 failed
+    [orb] › tests/e2e/orb.spec.ts:281:3 › phone › portrait: touch targets, a foldable inspector sheet, and the tab bar always reachable 
+  2 did not run
+  12 passed (16.2s)
