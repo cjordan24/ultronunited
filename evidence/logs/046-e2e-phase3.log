@@ -1,0 +1,72 @@
+
+Running 104 tests using 1 worker
+
+  ✓    1 [flow] › tests/e2e/flow.spec.ts:11:1 › six navigation areas, each stating what is implemented and planned (1.4s)
+  ✓    2 [flow] › tests/e2e/flow.spec.ts:22:1 › Mission Monitor shows no fabricated activity (285ms)
+  ✓    3 [flow] › tests/e2e/flow.spec.ts:43:1 › register a project, edit it, and reopen it after a reload (1.0s)
+  ✓    4 [flow] › tests/e2e/flow.spec.ts:71:1 › view and edit global and project-specific policies (972ms)
+  ✓    5 [flow] › tests/e2e/flow.spec.ts:93:1 › inspect and export permanent agents (725ms)
+  ✓    6 [flow] › tests/e2e/flow.spec.ts:107:1 › enter a prompt, structure it, and export the assignment with the original preserved (1.0s)
+  ✓    7 [flow] › tests/e2e/flow.spec.ts:145:1 › create a handoff from the template and export it (831ms)
+  ✓    8 [flow] › tests/e2e/flow.spec.ts:168:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (1.2s)
+  ✓    9 [flow] › tests/e2e/flow.spec.ts:208:1 › raise, approve, and decline scope-change requests, with each outcome in the export (1.3s)
+  ✓   10 [flow] › tests/e2e/flow.spec.ts:237:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (962ms)
+  ✓   11 [flow] › tests/e2e/flow.spec.ts:259:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (1.1s)
+  ✓   12 [orb] › tests/e2e/orb.spec.ts:20:1 › the orb is the landing view: six fields, nine agents, a core, and one click to each destination (1.3s)
+  ✓   13 [orb] › tests/e2e/orb.spec.ts:45:1 › a field opens into its agents; a shared agent is one definition in every field; back and home work (1.3s)
+  ✓   14 [orb] › tests/e2e/orb.spec.ts:81:1 › keyboard and search reach everything; dialogs close with Escape (1.3s)
+  ✓   15 [orb] › tests/e2e/orb.spec.ts:110:1 › an agent is canonical across views: the edit made in Agent HQ shows on the orb, and supervisors still cannot get Edit or Write (552ms)
+  ✓   16 [orb] › tests/e2e/orb.spec.ts:123:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export (2.0s)
+  ✓   17 [orb] › tests/e2e/orb.spec.ts:190:1 › a pending scope decision surfaces at the core and is final once made (932ms)
+
+  ✓   18 [orb] › tests/e2e/orb.spec.ts:210:1 › switching project never mixes missions (704ms)
+  ✓   19 [orb] › tests/e2e/orb.spec.ts:233:1 › Mission Monitor and History show stored records only, with nothing presented as execution (471ms)
+  ✓   20 [orb] › tests/e2e/orb.spec.ts:254:1 › the orb stays usable with motion off and with no canvas at all (3.0s)
+  ✓   21 [orb] › tests/e2e/orb.spec.ts:281:3 › phone › portrait: touch targets, a foldable inspector sheet, and the tab bar always reachable (847ms)
+  ✓   22 [orb] › tests/e2e/orb.spec.ts:300:3 › phone › landscape: the orb and the mission review fit without sideways scrolling (568ms)
+
+  ✘   23 [orb] › tests/e2e/orb.spec.ts:314:1 › enforcement: preview, install, a blocked edit becomes a scope decision, test runs are recorded, uninstall restores the repository (5.6s)
+  -   24 [orb] › tests/e2e/orb.spec.ts:386:1 › measured: idle frame rate and page weight of the overview (recorded, not a target)
+
+
+  1) [orb] › tests/e2e/orb.spec.ts:314:1 › enforcement: preview, install, a blocked edit becomes a scope decision, test runs are recorded, uninstall restores the repository 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator: getByRole('region', { name: 'Enforcement' }).getByRole('list', { name: 'Files an install would write' }).getByRole('listitem')
+    Timeout: 5000ms
+    - Expected  - 3
+    + Received  + 3
+
+      Array [
+    -   /frontend-implementer-.*new file/,
+    -   /regression-controller\.md.*new file/,
+    -   /ui-ux-director\.md.*new file/,
+    +   ".claude/agents/regression-controller.md · new file",
+    +   ".claude/agents/ui-ux-director.md · new file",
+    +   ".claude/agents/frontend-implementer-eba4c50e.md · new file",
+        ".claude/hooks/mission-control.sh · new file",
+        ".claude/settings.local.json · new file",
+      ]
+
+    Call log:
+      - Expect "toHaveText" getByRole('region', { name: 'Enforcement' }).getByRole('list', { name: 'Files an install would write' }).getByRole('listitem') with timeout 5000ms
+      - waiting for getByRole('region', { name: 'Enforcement' }).getByRole('list', { name: 'Files an install would write' }).getByRole('listitem')
+        14 × locator resolved to 5 elements
+
+
+      327 |   const panel = page.getByRole('region', { name: 'Enforcement' });
+      328 |   await expect(panel).toContainText('Not installed');
+    > 329 |   await expect(panel.getByRole('list', { name: 'Files an install would write' }).getByRole('listitem')).toHaveText([/frontend-implementer-.*new file/, /regression-controller\.md.*new file/, /ui-ux-director\.md.*new file/, /mission-control\.sh.*new file/, /settings\.local\.json.*new file/]);
+          |                                                                                                         ^
+      330 |   await expect(panel).toContainText('Edits are allowed only in: src/reports.tsx');
+      331 |   expect(existsSync(join(repo, '.claude'))).toBe(false); // looking at the plan writes nothing
+      332 |
+        at /Users/chrisjordan/Desktop/ultron united/ultronunited/tests/e2e/orb.spec.ts:329:105
+
+    Error Context: test-results/orb-enforcement-preview-in-0fb9c-all-restores-the-repository-orb/error-context.md
+
+  1 failed
+    [orb] › tests/e2e/orb.spec.ts:314:1 › enforcement: preview, install, a blocked edit becomes a scope decision, test runs are recorded, uninstall restores the repository 
+  81 did not run
+  22 passed (33.8s)

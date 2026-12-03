@@ -96,7 +96,7 @@ export function buildTeam(assignment: Assignment, project: Project | null, agent
     'Work outside the listed tasks. Stop and raise a scope-change request instead.',
     'Deploying, pushing, merging, or deleting anything without the user\'s approval.',
   ];
-  const budget = `${profile.label} profile: at most ${profile.retryLimit} retr${profile.retryLimit > 1 ? 'ies' : 'y'} per failing command (advisory; not enforced in this version).`;
+  const budget = `${profile.label} profile: at most ${profile.retryLimit} retr${profile.retryLimit > 1 ? 'ies' : 'y'} per failing command (enforced only where Mission Control hooks are installed).`;
 
   const specialists: GeneratedAgent[] = chosen.map((t, i) => {
     const own = matched.get(t.key)!;

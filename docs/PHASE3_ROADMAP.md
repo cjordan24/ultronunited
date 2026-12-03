@@ -1,5 +1,7 @@
 # Phase 3 technical roadmap: Scope and Regression Enforcement
 
+> **Status: built on 2026-12-03.** The three decisions were answered (write on explicit install only; block and raise a request; database for new records). Results, limits and evidence are in `HANDOFF_PHASE3.md`. The text below is the plan as it stood before the work.
+
 Phase 3 makes the stored rules and assignments enforceable on a Claude Code session through hooks. It still does **not** launch or supervise sessions (Phase 5). Nothing here is started without the user's approval.
 
 ## Decisions needed from the user before work starts

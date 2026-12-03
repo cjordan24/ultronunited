@@ -1,10 +1,11 @@
 import { EXECUTION_STATES } from '../../shared/features.ts';
 import { useProjectId } from '../state.ts';
 import { Empty, ErrorNote, ModuleHeader } from '../ui.tsx';
+import { BlockedList, TestRunList } from './Enforcement.tsx';
 import { itemsOf, useMissionRecords, type MissionRecord } from './records.ts';
 
-// Planning milestones only, each computed from stored records. There is no execution to report:
-// nothing here says running, passed, failed, or deployed.
+// Planning milestones only, each computed from stored records: nothing in that panel says running,
+// passed, failed, or deployed. What hooks reported is shown separately, under Hook records.
 function milestones({ mission, analyses, requests, team }: MissionRecord): { label: string; state: 'done' | 'wait' | 'none' }[] {
   const ok = analyses.filter((a) => a.status === 'ok').length;
   const accepted = itemsOf(mission, 'user');
@@ -33,7 +34,7 @@ export function MissionMonitor() {
     <>
       <ModuleHeader module="mission-monitor" />
       <Empty title="No sessions to show">
-        Mission Control cannot start or observe Claude Code sessions yet, so there is no activity, test, or usage data. Nothing on this page is live.
+        Mission Control does not start or watch Claude Code sessions, so there is no live activity or usage data. The only execution records are what installed hooks have reported, listed under Hook records.
       </Empty>
       <section className="panel" style={{ marginTop: '1rem' }} aria-label="Planning status">
         <h2>Planning status</h2>
@@ -50,6 +51,18 @@ export function MissionMonitor() {
             </li>
           ))}
         </ul>
+      </section>
+      <section className="panel" style={{ marginTop: '1rem' }} aria-label="Hook records">
+        <h2>Hook records</h2>
+        <p className="muted">Actions blocked and test commands recorded by hooks installed from a mission. Each entry is one stored hook call; a session with no hooks installed leaves nothing here.</p>
+        {records?.filter((r) => r.enforcement.install || r.enforcement.blocked.length || r.enforcement.testRuns.length).map((r) => (
+          <div key={r.mission.id}>
+            <h3><a href={`#/mission/${r.mission.id}`}>{r.mission.title}</a> {r.enforcement.install ? <span className="badge ok">Enforcement installed</span> : <span className="badge planned">Not installed now</span>}</h3>
+            <BlockedList blocked={r.enforcement.blocked} />
+            <TestRunList runs={r.enforcement.testRuns} />
+          </div>
+        ))}
+        {records && !records.some((r) => r.enforcement.install || r.enforcement.blocked.length || r.enforcement.testRuns.length) && <p className="muted">No hook has reported anything.</p>}
       </section>
       <section className="panel" style={{ marginTop: '1rem' }}>
         <h2>Execution states</h2>

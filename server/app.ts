@@ -1,25 +1,29 @@
 // The local HTTP API. Plain node:http with a small route table: no framework is needed for ~25 routes.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, resolve } from 'node:path';
 import { ZodError } from 'zod';
 import { CURRENT_PHASE, EXECUTION_STATES, FEATURES, MODULES, RESOURCE_PROFILE_DEFS, ROADMAP } from '../shared/features.ts';
 import {
   AgentPatch, AnalyseInput, ANALYSIS_MODELS, AssignmentInput, AssignmentPatch, HandoffInput, HandoffPatch, PolicyInput, PolicyPatch,
-  PRICES_AS_OF, ProjectInput, ProjectPatch, ScopeDecision, ScopeRequestInput, SettingsPatch,
+  ClassificationInput, PRICES_AS_OF, ProjectInput, ProjectPatch, RetryReasonInput, ScopeDecision, ScopeRequestInput, SettingsPatch,
 } from '../shared/schemas.ts';
 import { agentManifest, agentMarkdown } from './agents.ts';
 import { analyse, estimates, generateSpecialist, teamFor } from './analysis.ts';
 import { deploymentInstructions, specialistMarkdown, teamManifest } from './factory.ts';
 import { anthropicClient, type LlmClient } from './llm.ts';
 import { openDb, type DB } from './db.ts';
+import { enforcementFor, postToolUse, preToolUse, reclassify, recordRetryReason } from './hooks.ts';
 import { HttpError } from './http.ts';
+import { install, planInstall, uninstall } from './install.ts';
 import { assignmentMarkdown, handoffMarkdown } from './render.ts';
 import * as store from './store.ts';
 
 interface Ctx {
   db: DB;
   llm: LlmClient | null;
+  baseUrl: string; // where this server is listening; written into installed hooks
   params: string[];
   query: URLSearchParams;
   body: unknown;
@@ -34,7 +38,7 @@ const ID = '([0-9a-f-]{36})';
 
 const routes: Route[] = [
   ['GET', /^\/api\/meta$/, () => ({
-    version: '0.2.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
+    version: '0.3.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
     executionStates: EXECUTION_STATES, resourceProfiles: RESOURCE_PROFILE_DEFS,
   })],
 
@@ -126,6 +130,16 @@ const routes: Route[] = [
     const assignment = h.assignmentId ? store.getAssignment(db, h.assignmentId) : null;
     return file(`handoff-${h.kind}-${slug(h.title)}.md`, 'text/markdown', handoffMarkdown(h, store.getProject(db, h.projectId), assignment));
   }],
+
+  // ---------- Phase 3: reversible installs, hook decisions, recorded test runs ----------
+  ['GET', new RegExp(`^/api/assignments/${ID}/install-plan$`), ({ db, params, baseUrl }) => planInstall(db, params[0], baseUrl)],
+  ['POST', new RegExp(`^/api/assignments/${ID}/install$`), ({ db, params, baseUrl }) => install(db, params[0], baseUrl)],
+  ['POST', new RegExp(`^/api/installs/${ID}/uninstall$`), ({ db, params }) => uninstall(db, params[0])],
+  ['GET', new RegExp(`^/api/assignments/${ID}/enforcement$`), ({ db, params }) => enforcementFor(db, params[0])],
+  ['POST', new RegExp(`^/api/assignments/${ID}/retry-reasons$`), ({ db, params, body }) => recordRetryReason(db, params[0], RetryReasonInput.parse(body))],
+  ['POST', new RegExp(`^/api/test-runs/${ID}/classify$`), ({ db, params, body }) => reclassify(db, params[0], ClassificationInput.parse(body).classification)],
+  ['POST', new RegExp(`^/api/hooks/${ID}/pre$`), ({ db, params, body }) => preToolUse(db, params[0], body)],
+  ['POST', new RegExp(`^/api/hooks/${ID}/post$`), ({ db, params, body }) => postToolUse(db, params[0], body)],
 ];
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -137,12 +151,12 @@ const isLocal = (hostHeader: string | undefined) => {
   }
 };
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(req: IncomingMessage, limit = 1_000_000): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 1_000_000) throw new HttpError(413, 'Request body too large.');
+    if (size > limit) throw new HttpError(413, 'Request body too large.');
     chunks.push(chunk);
   }
   if (size === 0) return {};
@@ -198,10 +212,13 @@ export function createApp(options: { dbFile: string; staticDir?: string; llm?: L
       for (const [routeMethod, pattern, handler] of routes) {
         const match = method === routeMethod && pattern.exec(url.pathname);
         if (!match) continue;
-        const body = method === 'POST' || method === 'PATCH' ? await readJson(req) : undefined;
-        const result = (await handler({ db, llm, params: match.slice(1), query: url.searchParams, body })) as any;
+        const body = method === 'POST' || method === 'PATCH' ? await readJson(req, url.pathname.startsWith('/api/hooks/') ? 32_000_000 : undefined) : undefined; // a hook payload carries the file being written
+        const { address, port } = server.address() as AddressInfo;
+        const baseUrl = `http://${address.includes(':') ? `[${address}]` : address}:${port}`;
+        const result = (await handler({ db, llm, baseUrl, params: match.slice(1), query: url.searchParams, body })) as any;
         // Every change is logged by what it was and which record it touched. Bodies are never logged.
-        if (method !== 'GET') {
+        // Hook calls come from a session, not the user; what they block is logged where it is decided.
+        if (method !== 'GET' && !url.pathname.startsWith('/api/hooks/')) {
           const action = `${method} ${url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')}`;
           store.audit(db, 'user', action, match[1] ?? (typeof result?.id === 'string' ? result.id : null));
         }

@@ -220,7 +220,7 @@ function FieldPanel({ field, project, mission, team, missions, members }: { fiel
     verify: [['Accepted testing items', mission ? String(count('testingStrategy')) : 'No mission selected'], ['Accepted acceptance criteria', mission ? String(count('acceptanceCriteria')) : 'No mission selected'], ['Recorded test runs', 'Not connected (Phase 3)']],
     release: [['Release activity', 'None recorded. Execution is not connected.']],
     memory: [['Handoffs', handoffs ? String(handoffs.filter((h) => !project || h.projectId === project.id).length) : '…']],
-    govern: [['Global rules enabled', rules ? `${rules[0].filter((r) => r.enabled).length} of ${rules[0].length}` : '…'], ['Project rules', project ? (rules ? String(rules[1].length) : '…') : 'No project selected'], ['Enforcement', 'Advisory only (Phase 3)']],
+    govern: [['Global rules enabled', rules ? `${rules[0].filter((r) => r.enabled).length} of ${rules[0].length}` : '…'], ['Project rules', project ? (rules ? String(rules[1].length) : '…') : 'No project selected'], ['Enforcement', 'By hooks, where a mission is installed']],
   }[field] as [string, string][];
 
   return (

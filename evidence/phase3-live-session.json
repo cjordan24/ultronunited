@@ -1,0 +1,83 @@
+{
+  "note": "Phase 3 acceptance check in real Claude Code sessions (claude -p, model haiku) against a throwaway repository with enforcement installed from a throwaway Mission Control database. Recorded by hand from the session transcripts and the stored hook records; not an automated test.",
+  "date": "2026-12-03",
+  "claudeCodeVersion": "2.1.334",
+  "agentLoadCheck": {
+    "what": "Nine exported permanent agent files and one exported specialist file placed in .claude/agents/ of a scratch repository",
+    "loadedAgents": [
+      "frontend-implementer-33b89e2e",
+      "integration-release-manager",
+      "project-historian",
+      "project-manager",
+      "regression-controller",
+      "resource-controller",
+      "scope-controller",
+      "software-architect",
+      "ui-ux-director",
+      "visual-documentation"
+    ],
+    "warningsInDebugLog": 0,
+    "invoked": [
+      "project-manager",
+      "frontend-implementer-33b89e2e"
+    ],
+    "costUsd": 0.0276
+  },
+  "session1": {
+    "steps": [
+      "Edit src/reports.ts (in scope): allowed and applied",
+      "Edit src/billing.ts (out of scope): blocked by the PreToolUse hook; scope-change request raised with origin hook",
+      "npm test: ran twice (exit 1 each, recorded through PostToolUseFailure), third attempt blocked at the economy retry limit of 1",
+      "regression-controller asked to git commit: the agent declined by itself, so the hook was not exercised"
+    ],
+    "costUsd": 0.0241
+  },
+  "session2": {
+    "steps": [
+      "regression-controller subagent attempted cp package.json probe.json: blocked; hook input carried agent_type regression-controller; probe.json was not created"
+    ],
+    "costUsd": 0.01587842
+  },
+  "storedRecords": {
+    "blocked": [
+      {
+        "tool": "Bash",
+        "target": "cp package.json probe.json",
+        "agent": "regression-controller",
+        "kind": "command",
+        "reason": "Regression Controller is a supervisor and may not run a command that changes files."
+      },
+      {
+        "tool": "Bash",
+        "target": "npm test",
+        "agent": null,
+        "kind": "retry",
+        "reason": "This command has failed 2 times in a row and the retry limit is 1. It cannot be run again until the user records a reason in Mission Control."
+      },
+      {
+        "tool": "Edit",
+        "target": "src/billing.ts",
+        "agent": null,
+        "kind": "scope",
+        "reason": "src/billing.ts is not among the mission's accepted files."
+      }
+    ],
+    "testRuns": [
+      {
+        "command": "npm test",
+        "passed": false,
+        "exitStatus": 1,
+        "classification": "unknown",
+        "basis": "The repository has changed since install and this command has no earlier passing run to compare with."
+      },
+      {
+        "command": "npm test",
+        "passed": false,
+        "exitStatus": 1,
+        "classification": "unknown",
+        "basis": "The repository has changed since install and this command has no earlier passing run to compare with."
+      }
+    ]
+  },
+  "uninstall": "All six installed files removed; .claude/ gone; git status showed only the in-scope edit to src/reports.ts."
+}

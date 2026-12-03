@@ -297,6 +297,7 @@ export interface ScopeRequest {
   estimatedCost: string;
   section: SectionKey;
   status: 'open' | 'approved' | 'declined';
+  origin: 'user' | 'hook'; // hook = raised when an installed hook blocked an out-of-scope edit
   createdAt: string;
   decidedAt: string | null;
 }
@@ -351,3 +352,80 @@ export interface Team {
 
 // ---------- Audit log ----------
 export interface AuditEntry { id: number; at: string; actor: 'user' | 'mission-control'; action: string; targetId: string | null }
+
+// ====================== Phase 3 ======================
+
+// ---------- Reversible installs into a project's .claude/ folder ----------
+export interface InstallFile {
+  path: string; // relative to the project root, always under .claude/
+  kind: 'agent' | 'hook' | 'settings';
+  action: 'create' | 'replace' | 'merge'; // replace and merge keep the previous bytes for uninstall
+}
+
+export interface Install {
+  id: string;
+  projectId: string;
+  assignmentId: string;
+  status: 'installed' | 'uninstalled';
+  files: (InstallFile & { outcome?: string })[]; // outcome is set by uninstall: what happened to each file
+  installedAt: string;
+  uninstalledAt: string | null;
+}
+
+export interface InstallPlan {
+  assignmentId: string;
+  projectPath: string;
+  files: InstallFile[];
+  scopeFiles: string[]; // accepted relevant files: the only places an edit is allowed
+  retryLimit: number;
+  warnings: string[];
+  active: Install | null; // the project's current install, for this or another mission
+}
+
+// ---------- Hook records ----------
+// Constitution rules a hook can check without a model. Disabling the rule switches the check off.
+export const ENFORCED_RULES: Record<string, string> = {
+  'const-approved-scope': 'An edit outside the mission\'s accepted files is blocked and raised as a scope-change request.',
+  'const-no-blind-retry': 'A failing test command is blocked once the retry limit is reached, until a reason is recorded.',
+  'const-protect-work': 'Force-pushes, hard resets and forced cleans are blocked.',
+};
+
+export interface BlockedAction {
+  id: string;
+  assignmentId: string;
+  at: string;
+  tool: string;
+  target: string; // file path or command, as the hook reported it
+  agent: string | null; // subagent type the hook reported; null for the main session
+  kind: 'scope' | 'protected' | 'command' | 'retry';
+  reason: string;
+  scopeRequestId: string | null;
+}
+
+export const FAILURE_CLASSES = ['this-change', 'pre-existing', 'environment', 'flaky', 'unknown'] as const;
+export type FailureClass = (typeof FAILURE_CLASSES)[number];
+
+export interface TestRun {
+  id: string;
+  assignmentId: string;
+  at: string;
+  command: string;
+  agent: string | null;
+  passed: boolean;
+  exitStatus: number | null; // null when the hook did not report one
+  classification: FailureClass | null; // failures only
+  classificationBasis: string; // the evidence the classification rests on
+  classifiedBy: 'mission-control' | 'user' | null;
+  retryReason: string | null; // the recorded reason that allowed this run past the retry limit
+}
+
+export const RetryReasonInput = z.object({ command: text(500).min(1), reason: text(1000).min(1) }).strict();
+export const ClassificationInput = z.object({ classification: z.enum(FAILURE_CLASSES) }).strict();
+
+export interface Enforcement {
+  install: Install | null; // this mission's active install
+  blocked: BlockedAction[];
+  testRuns: TestRun[];
+  retryLimit: number;
+  pendingReasons: { command: string; reason: string }[]; // recorded, not yet used by a run
+}

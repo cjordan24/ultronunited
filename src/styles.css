@@ -332,3 +332,4 @@ a { text-decoration-color: rgba(233, 187, 78, 0.5); }
 @media (prefers-reduced-motion: reduce) {
   .orb-stage li { transition: none; }
 }
+.items select { width: auto; max-width: 100%; }

@@ -312,7 +312,7 @@ export function mergeRecommendations(db: DB, id: string, found: Partial<Record<S
 // ---------- Scope-change requests ----------
 const toScopeRequest = (r: Row): ScopeRequest => ({
   id: r.id, assignmentId: r.assignment_id, description: r.description, reason: r.reason, estimatedCost: r.estimated_cost,
-  section: r.section, status: r.status, createdAt: r.created_at, decidedAt: r.decided_at,
+  section: r.section, status: r.status, origin: r.origin, createdAt: r.created_at, decidedAt: r.decided_at,
 });
 
 export function listScopeRequests(db: DB, assignmentId: string): ScopeRequest[] {
@@ -321,11 +321,11 @@ export function listScopeRequests(db: DB, assignmentId: string): ScopeRequest[] 
 
 const getScopeRequest = (db: DB, id: string) => toScopeRequest(found(db.prepare('SELECT * FROM scope_requests WHERE id = ?').get(id) as Row | undefined, 'Scope-change request'));
 
-export function createScopeRequest(db: DB, assignmentId: string, input: z.infer<typeof ScopeRequestInput>): ScopeRequest {
+export function createScopeRequest(db: DB, assignmentId: string, input: z.infer<typeof ScopeRequestInput>, origin: ScopeRequest['origin'] = 'user'): ScopeRequest {
   getAssignment(db, assignmentId);
   const id = randomUUID();
-  db.prepare('INSERT INTO scope_requests (id, assignment_id, description, reason, estimated_cost, section, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(id, assignmentId, input.description, input.reason, input.estimatedCost, input.section, now());
+  db.prepare('INSERT INTO scope_requests (id, assignment_id, description, reason, estimated_cost, section, origin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, assignmentId, input.description, input.reason, input.estimatedCost, input.section, origin, now());
   return getScopeRequest(db, id);
 }
 

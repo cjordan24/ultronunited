@@ -112,6 +112,54 @@ const MIGRATIONS: string[] = [
     target_id TEXT
   );
   `,
+  // 3: Phase 3. Reversible installs, what the hooks blocked, and recorded test executions.
+  `
+  ALTER TABLE scope_requests ADD COLUMN origin TEXT NOT NULL DEFAULT 'user' CHECK (origin IN ('user','hook'));
+  CREATE TABLE installs (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('installed','uninstalled')),
+    manifest TEXT NOT NULL, -- every file written, with the bytes it replaced, so uninstall can restore them
+    baseline TEXT NOT NULL, -- repository fingerprint at install time
+    installed_at TEXT NOT NULL,
+    uninstalled_at TEXT
+  );
+  CREATE UNIQUE INDEX installs_one_active ON installs(project_id) WHERE status = 'installed';
+  CREATE TABLE blocked_actions (
+    id TEXT PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    target TEXT NOT NULL,
+    agent TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('scope','protected','command','retry')),
+    reason TEXT NOT NULL,
+    scope_request_id TEXT REFERENCES scope_requests(id) ON DELETE SET NULL
+  );
+  CREATE TABLE test_runs (
+    id TEXT PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    command TEXT NOT NULL,
+    agent TEXT,
+    passed INTEGER NOT NULL,
+    exit_status INTEGER,
+    fingerprint TEXT NOT NULL,
+    classification TEXT,
+    classification_basis TEXT NOT NULL DEFAULT '',
+    classified_by TEXT,
+    retry_reason TEXT
+  );
+  CREATE TABLE retry_reasons (
+    id TEXT PRIMARY KEY,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    command TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    used_at TEXT
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

@@ -12,6 +12,7 @@ import { go, useMissionId, useProjectId } from '../state.ts';
 import { ErrorNote, Field, useData } from '../ui.tsx';
 import type { Agent } from './AgentInspector.tsx';
 import { usd, type SettingsInfo } from './Analysis.tsx';
+import { EnforcementStep } from './Enforcement.tsx';
 
 // How the fourteen stored sections gather into six branches. Presentation only.
 const BRANCHES: { key: string; label: string; field: FieldKey; sections: SectionKey[] }[] = [
@@ -163,6 +164,7 @@ export function Mission({ id }: { id: string }) {
 
       <ScopeDecisions mission={mission} onChanged={reload} />
       <TeamStep mission={mission} />
+      <EnforcementStep mission={mission} onChanged={reload} />
 
       <p className="muted small">
         Need every field, wording edits, or to raise a scope-change request?{' '}
@@ -255,7 +257,7 @@ function ScopeDecisions({ mission, onChanged }: { mission: Assignment; onChanged
         {requests.map((r) => (
           <li key={r.id}>
             <span><strong>{r.description}</strong><br /><span className="muted">{r.reason}</span></span>
-            <span className={`badge ${r.status === 'approved' ? 'ok' : r.status === 'declined' ? 'bad' : 'planned'}`}>{r.status === 'open' ? 'Awaiting decision' : r.status === 'approved' ? 'Approved' : 'Declined'}</span>
+            <span className={`badge ${r.status === 'approved' ? 'ok' : r.status === 'declined' ? 'bad' : 'planned'}`}>{r.origin === 'hook' && r.status === 'open' ? 'Blocked by a hook · awaiting decision' : r.status === 'open' ? 'Awaiting decision' : r.status === 'approved' ? 'Approved' : 'Declined'}</span>
             {r.status === 'open' && (
               <>
                 <button className="btn small" aria-label={`Approve request: ${r.description}`} onClick={() => decide(r.id, 'approved')}>Approve</button>

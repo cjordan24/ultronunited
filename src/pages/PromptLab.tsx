@@ -115,7 +115,7 @@ function Editor({ assignment, project, onSaved, onDeleted }: { assignment: Assig
         <Field label="Original user intent" hint="In a sentence or two: what is this prompt trying to achieve?">
           <textarea rows={2} value={structure.intent} onChange={(e) => setStructure({ ...structure, intent: e.target.value })} />
         </Field>
-        <Field label="Resource budget" hint="Advisory in this version.">
+        <Field label="Resource budget" hint="Sets the agent and retry limits. The retry limit is enforced only where hooks are installed.">
           <select value={structure.resourceProfile} onChange={(e) => setStructure({ ...structure, resourceProfile: e.target.value as AssignmentStructure['resourceProfile'] })}>
             {RESOURCE_PROFILE_DEFS.map((p) => <option key={p.key} value={p.key}>{p.label}: up to {p.maxAgents} agent{p.maxAgents > 1 ? 's' : ''}, {p.retryLimit} retr{p.retryLimit > 1 ? 'ies' : 'y'}</option>)}
           </select>

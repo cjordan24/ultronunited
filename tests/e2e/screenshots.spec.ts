@@ -70,3 +70,16 @@ test('pending-scope-decision', async ({ page }, testInfo) => {
   await scope.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/desktop-pending-scope-decision.png` });
 });
+
+test('mission-enforcement', async ({ page }, testInfo) => {
+  test.skip(!['desktop', 'mobile'].includes(testInfo.project.name), 'Layout does not differ at this size.');
+  // The mission the orb spec enforced in its throwaway repository; its hook records are still stored.
+  const mission = (await (await page.request.get('/api/assignments')).json()).find((a: any) => a.title === 'Enforced mission');
+  await page.goto(`/#/mission/${mission.id}`);
+  const panel = page.getByRole('region', { name: 'Enforcement' });
+  await expect(panel.getByRole('list', { name: 'Recorded test runs' })).toBeVisible();
+  await panel.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `${OUT}/${testInfo.project.name}-mission-enforcement.png` });
+});

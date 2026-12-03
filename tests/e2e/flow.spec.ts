@@ -22,14 +22,18 @@ test('six navigation areas, each stating what is implemented and planned', async
 test('Mission Monitor shows no fabricated activity', async ({ page }) => {
   await page.goto('/#/mission-monitor');
   await expect(page.getByText('No sessions to show')).toBeVisible();
-  // Phase 2.1 added one real capability here (planning status from stored records), so the ledger no
-  // longer reads "Not implemented yet". Every execution capability must still be marked planned.
-  await expect(page.locator('.capabilities .badge.ok')).toHaveCount(1);
-  await expect(page.locator('.capabilities li', { has: page.locator('.badge.ok') })).toContainText('Planning status from stored records');
-  await expect(page.locator('.capabilities .badge.planned')).toHaveCount(5);
-  for (const planned of ['Recorded test executions', 'Scope-violation detection', 'Managed Claude Code sessions', 'Measured token, cost, and duration', 'Worktree-isolated']) {
+  // Three capabilities are real: planning status (Phase 2.1) and, since Phase 3, what installed hooks
+  // record. Everything that needs a supervised session must still be marked planned.
+  await expect(page.locator('.capabilities .badge.ok')).toHaveCount(3);
+  for (const done of ['Planning status from stored records', 'Recorded test executions', 'Scope-violation detection']) {
+    await expect(page.locator('.capabilities li', { hasText: done }).locator('.badge.ok')).toHaveCount(1);
+  }
+  await expect(page.locator('.capabilities .badge.planned')).toHaveCount(3);
+  for (const planned of ['Managed Claude Code sessions', 'Measured token, cost, and duration', 'Worktree-isolated']) {
     await expect(page.locator('.capabilities li', { hasText: planned }).locator('.badge.planned')).toHaveCount(1);
   }
+  // With no hooks installed anywhere, nothing is reported as having happened.
+  await expect(page.getByRole('region', { name: 'Hook records' })).toContainText('No hook has reported anything.');
   // With no missions yet, the planning panel is empty and reports nothing as running, passed or deployed.
   const planning = page.getByRole('region', { name: 'Planning status' });
   await expect(planning).toContainText('No missions yet.');

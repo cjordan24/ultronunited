@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { RESOURCE_PROFILE_DEFS } from '../../shared/features.ts';
-import { POLICY_CATEGORIES, type Policy, type Project } from '../../shared/schemas.ts';
+import { ENFORCED_RULES, POLICY_CATEGORIES, type Policy, type Project } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
 import { Empty, ErrorNote, Field, ModuleHeader, useData } from '../ui.tsx';
 
@@ -64,8 +64,8 @@ export function Policies() {
       )}
 
       <section className="panel">
-        <div className="row"><h2 className="grow">Resource profiles</h2><span className="badge planned">Advisory · not enforced</span></div>
-        <p className="muted">Starting defaults chosen per assignment. Advisory only: nothing enforces them until the execution supervisor exists (Phase 5).</p>
+        <div className="row"><h2 className="grow">Resource profiles</h2><span className="badge planned">Advisory · retry limit enforced where installed</span></div>
+        <p className="muted">Starting defaults chosen per assignment. Advisory, with one exception: the retry limit is enforced by hooks in a project where a mission's enforcement is installed. Agent and model limits wait for the execution supervisor (Phase 5).</p>
         <div className="scroll-x">
           <table>
             <thead><tr><th>Profile</th><th>Agents</th><th>Retries</th><th>Testing</th><th>Models</th></tr></thead>
@@ -91,6 +91,7 @@ function Rule({ rule, onChange }: { rule: Policy; onChange: () => void }) {
     <div className={`rule ${rule.enabled ? '' : 'off'}`}>
       <div className="rule-head">
         <span className="badge planned">{rule.category}</span>
+        {ENFORCED_RULES[rule.id] && <span className="badge ok" title={ENFORCED_RULES[rule.id]}>Enforced by hooks where installed</span>}
         <span className="rule-text"><strong>{rule.title}.</strong> {rule.rule}</span>
         <label className="row"><input type="checkbox" checked={rule.enabled} onChange={(e) => patch({ enabled: e.target.checked })} aria-label={`Enable rule: ${rule.title}`} /> Enabled</label>
         <button className="btn small" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>{editing ? 'Close' : 'Edit'}</button>

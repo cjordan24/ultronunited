@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ✓ tests/unit/phase3.test.ts (15 tests) 3008ms
+   ✓ installed hooks > records test runs, classifies failures, and enforces the retry limit until a reason is recorded  1182ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  12:16:37
+   Duration  4.05s (transform 230ms, setup 0ms, collect 549ms, tests 3.01s, environment 0ms, prepare 91ms)
+

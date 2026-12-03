@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ✓ tests/unit/topology.test.ts (6 tests) 12ms
+ ✓ tests/unit/api.test.ts (19 tests) 486ms
+ ✓ tests/unit/phase2.test.ts (17 tests) 959ms
+ ✓ tests/unit/phase3.test.ts (15 tests) 2206ms
+   ✓ installed hooks > records test runs, classifies failures, and enforces the retry limit until a reason is recorded  885ms
+
+ Test Files  4 passed (4)
+      Tests  57 passed (57)
+   Start at  12:18:41
+   Duration  3.40s (transform 335ms, setup 0ms, collect 1.97s, tests 3.66s, environment 1ms, prepare 644ms)
+

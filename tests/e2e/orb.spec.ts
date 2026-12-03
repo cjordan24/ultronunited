@@ -3,7 +3,7 @@
 // The server has no API key, so nothing here can reach a model.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -75,7 +75,7 @@ test('a field opens into its agents; a shared agent is one definition in every f
   await page.goto('/#/field/govern');
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Govern' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Govern field' })).toContainText('Advisory only (Phase 3)');
+  await expect(page.getByRole('region', { name: 'Govern field' })).toContainText('By hooks, where a mission is installed');
 });
 
 test('keyboard and search reach everything; dialogs close with Escape', async ({ page }) => {
@@ -248,7 +248,7 @@ test('Mission Monitor and History show stored records only, with nothing present
   await page.goto('/#/policies');
   await expect(page.locator('.rule')).toHaveCount(17);
   await expect(page.getByRole('group', { name: 'approval rules' }).locator('.rule')).toHaveCount(2);
-  await expect(page.getByText('Advisory · not enforced')).toBeVisible();
+  await expect(page.getByText('Advisory · retry limit enforced where installed')).toBeVisible();
 });
 
 test('the orb stays usable with motion off and with no canvas at all', async ({ page }) => {
@@ -307,6 +307,80 @@ test.describe('phone', () => {
     await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
     await noOverflow(page);
   });
+});
+
+// Phase 3. A throwaway repository is used: the "Mission Control" project is this repository itself,
+// and enforcement must never be installed into it by a test.
+test('enforcement: preview, install, a blocked edit becomes a scope decision, test runs are recorded, uninstall restores the repository', async ({ page }) => {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'mc-enforce-')));
+  mkdirSync(join(repo, 'src'));
+  writeFileSync(join(repo, 'src', 'reports.tsx'), 'export {};\n');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  execFileSync('git', ['-C', repo, 'add', '.']);
+  execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'init']);
+  const project = await (await page.request.post('/api/projects', { data: { name: 'Enforced Repo', path: repo } })).json();
+  const mission = await (await page.request.post('/api/assignments', { data: { projectId: project.id, title: 'Enforced mission', originalPrompt: 'Add a CSV export button.' } })).json();
+  const mine = (text: string) => ({ text, source: 'user' });
+  await page.request.patch(`/api/assignments/${mission.id}`, { data: { structure: { resourceProfile: 'economy', sections: { tasks: [mine('Add a CSV export button to the reports page')], relevantFiles: [mine('src/reports.tsx')] } } } });
+
+  await page.goto(`/#/mission/${mission.id}`);
+  const panel = page.getByRole('region', { name: 'Enforcement' });
+  await expect(panel).toContainText('Not installed');
+  await expect(panel.getByRole('list', { name: 'Files an install would write' }).getByRole('listitem')).toHaveText([/regression-controller\.md.*new file/, /ui-ux-director\.md.*new file/, /frontend-implementer-.*new file/, /mission-control\.sh.*new file/, /settings\.local\.json.*new file/]);
+  await expect(panel).toContainText('Edits are allowed only in: src/reports.tsx');
+  expect(existsSync(join(repo, '.claude'))).toBe(false); // looking at the plan writes nothing
+
+  await panel.getByRole('button', { name: 'Install into this project' }).click();
+  await expect(panel.locator('.badge.ok', { hasText: 'Installed' })).toBeVisible();
+  expect(existsSync(join(repo, '.claude/hooks/mission-control.sh'))).toBe(true);
+  await expect(panel).toContainText('No action has been blocked.');
+  await expect(panel).toContainText('No test command has been recorded.');
+
+  // What a session's hooks would send. The script that sends it is covered by the unit tests.
+  const { install } = await (await page.request.get(`/api/assignments/${mission.id}/enforcement`)).json();
+  const hook = (kind: string, data: object) => page.request.post(`/api/hooks/${install.id}/${kind}`, { data: { cwd: repo, ...data } });
+  const denied = await (await hook('pre', { tool_name: 'Edit', tool_input: { file_path: join(repo, 'src/billing.ts') } })).json();
+  expect(denied.hookSpecificOutput.permissionDecision).toBe('deny');
+  for (let i = 0; i < 2; i++) await hook('post', { hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'npm test' }, error: 'Exit code 1' });
+
+  await page.reload();
+  await expect(panel.getByRole('list', { name: 'Blocked actions' }).getByRole('listitem')).toHaveText([/src\/billing\.ts.*main session.*Out of scope/]);
+  const scope = page.getByRole('region', { name: 'Scope decisions' });
+  await expect(scope).toContainText('Blocked by a hook · awaiting decision');
+  await scope.getByRole('button', { name: 'Approve request: src/billing.ts' }).click();
+  await expect(panel).toContainText('Edits are allowed only in: src/reports.tsx src/billing.ts');
+  expect(await (await hook('pre', { tool_name: 'Edit', tool_input: { file_path: join(repo, 'src/billing.ts') } })).json()).toEqual({});
+
+  const runs = panel.getByRole('list', { name: 'Recorded test runs' });
+  await expect(runs.getByRole('listitem')).toHaveCount(2);
+  await expect(runs.getByRole('listitem').first()).toContainText('exit status 1');
+  await expect(runs.getByRole('combobox').first()).toHaveValue('pre-existing');
+  expect((await (await hook('pre', { tool_name: 'Bash', tool_input: { command: 'npm test' } })).json()).hookSpecificOutput.permissionDecisionReason).toContain('retry limit is 1');
+  await panel.getByLabel('Reason for running it again').fill('Freed the port the tests need.');
+  await panel.getByRole('button', { name: 'Record reason' }).click();
+  await expect(panel).toContainText('allowing one more run: Freed the port the tests need.');
+  expect(await (await hook('pre', { tool_name: 'Bash', tool_input: { command: 'npm test' } })).json()).toEqual({});
+  await runs.getByRole('combobox').first().selectOption('environment');
+  await expect(runs.getByRole('listitem').first()).toContainText('Set by the user.');
+  await noOverflow(page);
+
+  await page.goto('/#/mission-monitor');
+  const records = page.getByRole('region', { name: 'Hook records' });
+  await expect(records).toContainText('Enforced mission');
+  await expect(records).toContainText('Enforcement installed');
+  await expect(records.getByRole('list', { name: 'Recorded test runs' }).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'Planning status' })).not.toContainText(/running|passed|failed|deployed|exported/i);
+
+  await page.goto(`/#/mission/${mission.id}`);
+  await panel.getByRole('button', { name: 'Uninstall enforcement' }).click();
+  await expect(panel.getByRole('list', { name: 'Uninstall result' }).getByRole('listitem')).toHaveText(Array(5).fill(/: Removed\.$/));
+  await expect(panel).toContainText('Not installed');
+  expect(existsSync(join(repo, '.claude'))).toBe(false);
+  expect(execFileSync('git', ['-C', repo, 'status', '--porcelain'], { encoding: 'utf8' })).toBe('');
+  await expect(panel.getByRole('list', { name: 'Blocked actions' })).toBeVisible(); // the records outlive the install
+
+  await page.goto('/#/policies');
+  await expect(page.getByText('Enforced by hooks where installed')).toHaveCount(3);
 });
 
 test('measured: idle frame rate and page weight of the overview (recorded, not a target)', async ({ page }) => {
