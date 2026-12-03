@@ -158,7 +158,7 @@ export interface Assignment {
   title: string;
   originalPrompt: string;
   structure: AssignmentStructure;
-  state: 'Draft'; // other execution states arrive with the supervisor (Phase 5)
+  state: 'Draft' | 'Running' | 'Blocked' | 'Completed' | 'Cancelled' | 'Failed'; // Draft until a session is launched; then the outcome of the latest session
   createdAt: string;
   updatedAt: string;
 }
@@ -579,4 +579,81 @@ export interface ScreenshotComparison {
   changedPixels: number;
   totalPixels: number;
   region: { x: number; y: number; width: number; height: number } | null; // bounding box of every changed pixel
+}
+
+// ====================== Phase 5 ======================
+
+// ---------- Managed Claude Code sessions ----------
+// A session is one headless Claude Code run that Mission Control started, in the project's folder,
+// for one mission. Only these two permission modes can be chosen: neither skips permission checks.
+export const SESSION_MODES = [
+  { id: 'acceptEdits', label: 'Edit files', note: 'File edits are accepted without asking; the mission\'s hooks still check each one. Shell commands that need approval are refused, except the project\'s own test commands.' },
+  { id: 'plan', label: 'Plan only', note: 'The session reads and plans. It changes nothing.' },
+] as const;
+export type SessionMode = (typeof SESSION_MODES)[number]['id'];
+export const SESSION_STATUSES = ['Running', 'Completed', 'Failed', 'Cancelled', 'Blocked'] as const;
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+
+export const LaunchInput = z.object({
+  model: z.enum(MODEL_IDS).optional(), // defaults by resource profile
+  permissionMode: z.enum(['acceptEdits', 'plan']).default('acceptEdits'),
+  budgetUsd: z.number().min(0.05).max(50),
+  maxMinutes: z.number().int().min(1).max(240),
+  // The launch form shows the budget, the limits and the mission's approval conditions; this is the user's confirmation of them.
+  acknowledged: z.literal(true, { error: 'Confirm the budget, limits and approval conditions before launching.' }),
+}).strict();
+
+export interface LaunchPlan {
+  assignmentId: string;
+  projectPath: string | null;
+  problems: string[]; // each one refuses a launch until it is resolved
+  prompt: string; // exactly what is sent to the session
+  command: string[]; // the program and arguments, without the prompt (it is sent on standard input)
+  defaults: { model: AnalysisModelId; permissionMode: SessionMode; budgetUsd: number; maxMinutes: number };
+  maxAgents: number; // from the resource profile
+  blockLimit: number;
+  allowedCommands: string[];
+  approvalConditions: string[];
+}
+
+export interface SessionTokens { input: number; output: number; cacheRead: number; cacheCreation: number; final: boolean } // final: taken from the session's own closing report
+
+export interface Session {
+  id: string;
+  projectId: string;
+  assignmentId: string;
+  status: SessionStatus;
+  model: string;
+  permissionMode: SessionMode;
+  budgetUsd: number;
+  maxMinutes: number;
+  maxAgents: number;
+  blockLimit: number;
+  claudeSessionId: string | null;
+  claudeVersion: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  exitStatus: number | null;
+  endReason: string;
+  costUsd: number | null; // as reported by Claude Code when the session ended; null until then
+  durationMs: number | null; // measured by Mission Control from launch to exit
+  numTurns: number | null;
+  tokens: SessionTokens | null;
+  resultText: string;
+  denials: { tool: string; target: string }[];
+  agentsLaunched: string[];
+  eventCount: number;
+  blockedCount: number; // hook records made while this session ran
+}
+
+export const SESSION_EVENT_KINDS = ['started', 'text', 'tool', 'agent', 'notice', 'ended'] as const;
+export interface SessionEvent {
+  seq: number;
+  at: string;
+  kind: (typeof SESSION_EVENT_KINDS)[number];
+  tool: string | null;
+  target: string; // a file path, the start of a command, or a short label. Never file contents or command output
+  agent: string | null; // the subagent the event belongs to; null = main session
+  text: string;
+  isError: boolean | null; // tool events: null until the tool reports back
 }

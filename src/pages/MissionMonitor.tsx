@@ -1,11 +1,15 @@
 import { EXECUTION_STATES } from '../../shared/features.ts';
+import type { Session } from '../../shared/schemas.ts';
+import { get } from '../api.ts';
 import { useProjectId } from '../state.ts';
-import { Empty, ErrorNote, ModuleHeader } from '../ui.tsx';
+import { Empty, ErrorNote, ModuleHeader, useData } from '../ui.tsx';
+import { SessionCard } from './Sessions.tsx';
 import { BlockedList, TestRunList } from './Enforcement.tsx';
 import { itemsOf, useMissionRecords, type MissionRecord } from './records.ts';
 
-// Planning milestones only, each computed from stored records: nothing in that panel says running,
-// passed, failed, or deployed. What hooks reported is shown separately, under Hook records.
+// Planning milestones, each computed from stored records. The badge beside a mission's title is its
+// stored state: Draft, or how its latest launched session stands. Sessions Mission Control launched and what hooks reported are shown
+// separately, each from its own stored records.
 function milestones({ mission, analyses, requests, team }: MissionRecord): { label: string; state: 'done' | 'wait' | 'none' }[] {
   const ok = analyses.filter((a) => a.status === 'ok').length;
   const accepted = itemsOf(mission, 'user');
@@ -30,12 +34,23 @@ const SYMBOL = { done: '✓', wait: '!', none: '·' } as const;
 export function MissionMonitor() {
   const [projectId] = useProjectId();
   const { data: records, error } = useMissionRecords(projectId);
+  const { data: sessions, reload } = useData(() => get<Session[]>(`/sessions${projectId ? `?projectId=${projectId}` : ''}`), [projectId]);
+  const titleOf = (s: Session) => records?.find((r) => r.mission.id === s.assignmentId)?.mission.title;
   return (
     <>
       <ModuleHeader module="mission-monitor" />
-      <Empty title="No sessions to show">
-        Mission Control does not start or watch Claude Code sessions, so there is no live activity or usage data. The only execution records are what installed hooks have reported, listed under Hook records.
-      </Empty>
+      {sessions?.length === 0 && (
+        <Empty title="No sessions to show">
+          No session has been launched{projectId ? ' in the selected project' : ''}. A session is launched from a mission, under Run, once its enforcement is installed. Sessions you start yourself in a terminal are not listed; what their hooks report is under Hook records.
+        </Empty>
+      )}
+      {sessions && sessions.length > 0 && (
+        <section className="panel" aria-label="Sessions">
+          <h2>Sessions</h2>
+          <p className="muted">Sessions Mission Control launched{projectId ? ' in the selected project' : ''}, newest first. A running session is re-read once a second.</p>
+          {sessions.map((s) => <SessionCard key={s.id} session={s} title={titleOf(s)} onChanged={reload} />)}
+        </section>
+      )}
       <section className="panel" style={{ marginTop: '1rem' }} aria-label="Planning status">
         <h2>Planning status</h2>
         <p className="muted">Where each mission stands on paper, from stored records{projectId ? ' for the selected project' : ''}. Exports are not recorded, so “ready to export” means accepted tasks all have an agent and no scope decision is pending.</p>
@@ -66,7 +81,7 @@ export function MissionMonitor() {
       </section>
       <section className="panel" style={{ marginTop: '1rem' }}>
         <h2>Execution states</h2>
-        <p className="muted">The states a mission will move through once supervision exists. Every assignment is currently a Draft.</p>
+        <p className="muted">A mission is a Draft until a session is launched for it. After that it shows how its latest session stands: Running, Completed, Blocked, Cancelled or Failed. Planned, Awaiting Approval and Verifying are not set by anything yet.</p>
         <ul className="states">{EXECUTION_STATES.map((s) => <li key={s}>{s}</li>)}</ul>
       </section>
     </>

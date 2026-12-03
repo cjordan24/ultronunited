@@ -231,6 +231,49 @@ const MIGRATIONS: string[] = [
     collected_at TEXT NOT NULL
   );
   `,
+  // 6: Phase 5. Sessions Mission Control launched, and what each reported while it ran.
+  `
+  CREATE TABLE sessions (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    status TEXT NOT NULL CHECK (status IN ('Running','Completed','Failed','Cancelled','Blocked')),
+    model TEXT NOT NULL,
+    permission_mode TEXT NOT NULL,
+    budget_usd REAL NOT NULL,
+    max_minutes INTEGER NOT NULL,
+    max_agents INTEGER NOT NULL,
+    block_limit INTEGER NOT NULL,
+    claude_session_id TEXT,
+    claude_version TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    exit_status INTEGER,
+    end_reason TEXT NOT NULL DEFAULT '',
+    cost_usd REAL,           -- reported by Claude Code in its closing event; never estimated here
+    duration_ms INTEGER,
+    num_turns INTEGER,
+    tokens TEXT,
+    result_text TEXT NOT NULL DEFAULT '',
+    denials TEXT NOT NULL DEFAULT '[]',
+    agents TEXT NOT NULL DEFAULT '[]'
+  );
+  CREATE UNIQUE INDEX sessions_one_running ON sessions(project_id) WHERE status = 'Running';
+  -- One row per thing the session reported. No file contents and no command output.
+  CREATE TABLE session_events (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    tool TEXT,
+    tool_use_id TEXT,
+    target TEXT NOT NULL DEFAULT '',
+    agent TEXT,
+    text TEXT NOT NULL DEFAULT '',
+    is_error INTEGER,
+    PRIMARY KEY (session_id, seq)
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

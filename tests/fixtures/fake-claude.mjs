@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// A stand-in for the `claude` program, used only by tests so that no real session is started and
+// nothing is spent. It prints events in the shape Claude Code 2.1.335 printed on 2026-12-03 and
+// changes no file. A marker in the prompt picks the behaviour: FAKE:slow, FAKE:crash, FAKE:budget,
+// FAKE:agents, FAKE:noise. Without one it reports a short successful session.
+import { createHash } from 'node:crypto';
+
+let prompt = '';
+process.stdin.setEncoding('utf8');
+for await (const chunk of process.stdin) prompt += chunk;
+
+const cwd = process.cwd();
+const session = '00000000-0000-4000-8000-000000000001';
+const say = (e) => process.stdout.write(JSON.stringify({ ...e, session_id: session }) + '\n');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const usage = (out) => ({ input_tokens: 10, cache_creation_input_tokens: 100, cache_read_input_tokens: 1000, output_tokens: out });
+let n = 0;
+// Leaves only once everything printed has been handed over, so an early exit loses no event.
+const exit = async (code) => { await new Promise((r) => process.stdout.write('', r)); await new Promise((r) => process.stderr.write('', r)); process.exit(code); };
+const assistant = (id, content, parent = null, out = 20) => say({ type: 'assistant', message: { id, role: 'assistant', model: 'claude-haiku-5-5', content, usage: usage(out) }, parent_tool_use_id: parent });
+const toolUse = (name, input) => ({ type: 'tool_use', id: `toolu_${++n}`, name, input });
+const toolResult = (id, isError = false, parent = null) => say({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'SECRET-TOOL-OUTPUT', is_error: isError }] }, parent_tool_use_id: parent });
+const result = (extra = {}) => say({
+  type: 'result', subtype: 'success', is_error: false, num_turns: 4, duration_ms: 1234, total_cost_usd: 0.0123,
+  result: `done; argv ${JSON.stringify(process.argv.slice(2))}; prompt sha256 ${createHash('sha256').update(prompt).digest('hex')}`,
+  usage: { input_tokens: 30, cache_creation_input_tokens: 300, cache_read_input_tokens: 3000, output_tokens: 70 },
+  permission_denials: [{ tool_name: 'Bash', tool_use_id: 'toolu_x', tool_input: { command: 'curl https://example.invalid' } }], ...extra,
+});
+
+say({ type: 'system', subtype: 'init', cwd, model: 'claude-haiku-5-5', claude_code_version: '2.1.335-fake', tools: ['Task', 'Bash'] });
+
+if (prompt.includes('FAKE:crash')) {
+  process.stderr.write('fake failure on standard error\n');
+  await exit(3);
+}
+if (prompt.includes('FAKE:slow')) {
+  assistant('msg_1', [{ type: 'text', text: 'Working slowly.' }]);
+  process.on('SIGTERM', () => process.exit(143));
+  await wait(60000);
+  process.exit(0);
+}
+if (prompt.includes('FAKE:budget')) {
+  result({ subtype: 'error_max_budget_usd', is_error: true, result: '', total_cost_usd: 0.5 });
+  await exit(1);
+}
+if (prompt.includes('FAKE:agents')) {
+  process.on('SIGTERM', () => process.exit(143));
+  for (const type of ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']) {
+    assistant(`msg_a_${type}`, [toolUse('Task', { subagent_type: type, description: 'part of the work', prompt: 'SECRET-SUBAGENT-PROMPT' })]);
+    await wait(150);
+  }
+  await wait(60000);
+  process.exit(0);
+}
+if (prompt.includes('FAKE:noise')) {
+  process.stdout.write('this line is not JSON\n{"type":"mystery","payload":{"deep":[1,2,3]}}\n[1,2,3]\nnull\n');
+}
+
+// The default: text, an edit, a failed edit, a command, a subagent that reads a file, then the closing report.
+assistant('msg_1', [{ type: 'thinking', thinking: 'SECRET-THINKING' }, { type: 'text', text: 'I will add the export button.' }]);
+const write = toolUse('Write', { file_path: `${cwd}/src/reports.tsx`, content: 'SECRET-FILE-BODY' });
+assistant('msg_1', [write]); // the same model message again, as the real stream repeats it per block
+toolResult(write.id);
+const denied = toolUse('Edit', { file_path: `${cwd}/src/other.ts`, old_string: 'SECRET-OLD', new_string: 'SECRET-NEW' });
+assistant('msg_2', [denied]);
+toolResult(denied.id, true);
+const bash = toolUse('Bash', { command: 'npm test', description: 'Run the tests' });
+assistant('msg_3', [bash]);
+toolResult(bash.id);
+const task = toolUse('Task', { subagent_type: 'regression-controller', description: 'Check for regressions', prompt: 'SECRET-SUBAGENT-PROMPT' });
+assistant('msg_4', [task]);
+const read = toolUse('Read', { file_path: `${cwd}/src/billing.ts` });
+assistant('msg_5', [read], task.id);
+toolResult(read.id, false, task.id);
+toolResult(task.id);
+assistant('msg_6', [{ type: 'text', text: 'All done.' }], null, 30);
+result();

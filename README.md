@@ -2,7 +2,7 @@
 
 A standalone, local-first application for supervising Claude Code projects: registering repositories, turning prompts into scope-bounded assignments, keeping standing rules, defining agents, and writing handoffs.
 
-**Status: Phase 1 of 6 (Foundation and Project Registry).** The app states inside every module what is implemented and what is only planned. It does not start, observe, or control Claude Code sessions yet.
+**Status: Phase 5 of 6 (Live Claude Code Supervision).** The app states inside every module what is implemented and what is only planned. It can launch one Claude Code session per project for a mission, under that mission's hooks, and records what the session reports. See `HANDOFF_PHASE5.md` for the current state; the table below describes Phase 1 only.
 
 ## Run
 

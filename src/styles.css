@@ -351,3 +351,13 @@ a { text-decoration-color: rgba(233, 187, 78, 0.5); }
 .compare .overlay { position: relative; }
 .compare .overlay img:first-child { opacity: 0.35; }
 .compare .overlay img:last-child { position: absolute; inset: 0; background: none; border-color: transparent; }
+
+/* ---------- Phase 5: sessions ---------- */
+.session { border: 1px solid var(--planned-bg); border-radius: 8px; padding: 0.75rem 0.9rem; margin-top: 0.75rem; }
+.session-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem 1rem; margin: 0.5rem 0; }
+.session-figures dt { font-size: 0.78rem; color: var(--planned); }
+.session-figures dd { margin: 0; overflow-wrap: anywhere; }
+.session-events { list-style: none; padding: 0; margin: 0.5rem 0; max-height: 22rem; overflow-y: auto; }
+.session-events li { padding: 0.25rem 0; border-top: 1px solid var(--planned-bg); overflow-wrap: anywhere; }
+.session-text { white-space: pre-wrap; }
+label.check { display: block; margin: 0.75rem 0; }

@@ -202,8 +202,8 @@ export function getHandoff(db: DB, id: string): Handoff {
   return toHandoff(found(db.prepare('SELECT * FROM handoffs WHERE id = ?').get(id) as Row | undefined, 'Handoff'));
 }
 
-// `evidence` is what stored hook records say about a mission's test runs; it is only passed for a final handoff.
-export function createHandoff(db: DB, input: z.infer<typeof HandoffInput>, evidence?: { tests: string; failures: string }): Handoff {
+// `evidence` is what stored hook and session records say about a mission, keyed by handoff section; it is only passed for a final handoff.
+export function createHandoff(db: DB, input: z.infer<typeof HandoffInput>, evidence?: Record<string, string>): Handoff {
   getProject(db, input.projectId);
   const sections: Record<string, string> = Object.fromEntries(HANDOFF_TEMPLATES[input.kind].map((s) => [s.key, '']));
 
@@ -221,8 +221,7 @@ export function createHandoff(db: DB, input: z.infer<typeof HandoffInput>, evide
       sections.acceptance = list('acceptanceCriteria', 'visualEvidence');
       sections.approvals = list('approvalConditions');
     }    if (input.kind === 'final' && evidence) {
-      sections.tests = evidence.tests;
-      sections.failures = evidence.failures;
+      for (const [key, value] of Object.entries(evidence)) if (key in sections) sections[key] = value;
     }
   }
   const id = randomUUID();

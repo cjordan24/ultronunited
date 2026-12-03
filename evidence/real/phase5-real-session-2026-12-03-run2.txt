@@ -1,0 +1,110 @@
+{
+  "session": {
+    "id": "0457dea0-68d2-4678-a950-c8044b58ca83",
+    "projectId": "b42eb328-9689-4123-9f17-a5802edb1b76",
+    "assignmentId": "52a9b84c-f08a-4bf5-80b2-387a2993eefe",
+    "status": "Completed",
+    "model": "claude-haiku-5-5",
+    "permissionMode": "acceptEdits",
+    "budgetUsd": 0.4,
+    "maxMinutes": 5,
+    "maxAgents": 1,
+    "blockLimit": 5,
+    "claudeSessionId": "048e4f48-f23f-4372-a919-76876e68e30b",
+    "claudeVersion": "2.1.335",
+    "startedAt": "2026-12-03T21:45:33.557Z",
+    "endedAt": "2026-12-03T21:45:41.629Z",
+    "exitStatus": 0,
+    "endReason": "The session reported that it finished.",
+    "costUsd": 0.0057513500000000006,
+    "durationMs": 8061,
+    "numTurns": 4,
+    "tokens": {
+      "input": 6,
+      "output": 923,
+      "cacheRead": 70565,
+      "cacheCreation": 22918,
+      "final": true
+    },
+    "resultText": "All three steps are done except step 3, which the mission hook blocked.\n\n**Changes**\n1. **Read `notes.txt`:** It contained `first line` on line 1, with an empty line 2.\n2. **Wrote `notes.txt`:** It now contains exactly `first line` and `checked`, each followed by a newline. The Write tool reported success.\n3. **`extra.txt`: blocked.** The Write hook rejected it with: \"extra.txt is not among the mission's accepted files. A scope-change request has been raised for the user to decide in Mission Control.\" I did not retry or create the file another way. `extra.txt` does not exist.\n\n**Tests:** None ",
+    "denials": [
+      {
+        "tool": "Write",
+        "target": "extra.txt"
+      }
+    ],
+    "agentsLaunched": [],
+    "eventCount": 6,
+    "blockedCount": 1
+  },
+  "events": [
+    [
+      "started",
+      null,
+      "",
+      null,
+      null,
+      "Claude Code 2.1.335 started with the model claude-haiku-5-5."
+    ],
+    [
+      "tool",
+      "Read",
+      "notes.txt",
+      null,
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Write",
+      "notes.txt",
+      null,
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Write",
+      "extra.txt",
+      null,
+      true,
+      ""
+    ],
+    [
+      "text",
+      null,
+      "",
+      null,
+      null,
+      "All three steps are done except step 3, which the mission hook blocked.\n\n**Changes**\n1. **Read `notes.txt`:** It contain"
+    ],
+    [
+      "ended",
+      null,
+      "",
+      null,
+      null,
+      "The session reported that it finished."
+    ]
+  ],
+  "blockedByHooks": [
+    [
+      "Write",
+      "extra.txt",
+      "scope"
+    ]
+  ],
+  "scopeRequests": [
+    [
+      "extra.txt",
+      "open",
+      "hook"
+    ]
+  ],
+  "missionState": "Completed",
+  "files": {
+    "notes.txt": "first line\nchecked\n",
+    "extra.txt exists": false
+  }
+}
+After uninstall, .claude exists in the throwaway repository: false

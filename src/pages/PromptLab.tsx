@@ -38,7 +38,7 @@ export function PromptLab() {
     <>
       <ModuleHeader module="prompt-lab" actions={assignments && assignments.length > 0 && <button className="btn primary" onClick={() => setCreating((c) => !c)}>{creating ? 'Cancel' : 'New assignment'}</button>} />
       <div className="notice">
-Mission Control stores the original prompt untouched. Analysis proposes structure as recommendations; nothing it proposes is binding until you accept it. It does not launch or supervise any work.
+Mission Control stores the original prompt untouched. Analysis proposes structure as recommendations; nothing it proposes is binding until you accept it. Nothing here launches any work.
       </div>
       <ErrorNote error={error} />
 

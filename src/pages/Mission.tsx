@@ -13,6 +13,7 @@ import { ErrorNote, Field, useData } from '../ui.tsx';
 import type { Agent } from './AgentInspector.tsx';
 import { usd, type SettingsInfo } from './Analysis.tsx';
 import { EnforcementStep } from './Enforcement.tsx';
+import { SessionStep } from './Sessions.tsx';
 
 // How the fourteen stored sections gather into six branches. Presentation only.
 const BRANCHES: { key: string; label: string; field: FieldKey; sections: SectionKey[] }[] = [
@@ -87,6 +88,7 @@ export function Mission({ id }: { id: string }) {
   const { data: projects } = useData(() => get<Project[]>('/projects'));
   const project = projects?.find((p) => p.id === mission?.projectId) ?? null;
   const [actionError, setActionError] = useState<string | null>(null);
+  const [installChanges, setInstallChanges] = useState(0); // an install or uninstall changes what a launch needs, but not the mission
 
   if (error) return <div className="mission narrow"><ErrorNote error={error} /><a className="btn" href="#/">← Overview</a></div>;
   if (!mission) return null;
@@ -164,7 +166,8 @@ export function Mission({ id }: { id: string }) {
 
       <ScopeDecisions mission={mission} onChanged={reload} />
       <TeamStep mission={mission} />
-      <EnforcementStep mission={mission} onChanged={reload} />
+      <EnforcementStep mission={mission} onChanged={() => { setInstallChanges((n) => n + 1); reload(); }} />
+      <SessionStep mission={mission} refreshKey={installChanges} onChanged={reload} />
 
       <p className="muted small">
         Need every field, wording edits, or to raise a scope-change request?{' '}

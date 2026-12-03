@@ -9,7 +9,7 @@ const dbFile = join(process.env.MC_DATA_DIR ?? join(root, 'data'), 'mission-cont
 // Loopback only. MC_HOST exists for containers; exposing this server to a network is not supported.
 const host = process.env.MC_HOST ?? '127.0.0.1';
 
-const { server, db } = createApp({ dbFile, staticDir: join(root, 'dist') });
+const { server, db, supervisor } = createApp({ dbFile, staticDir: join(root, 'dist') });
 server.listen(port, host, () => {
   console.log(`CodeStar Mission Control: http://${host}:${port}`);
   console.log(`Database: ${dbFile}`);
@@ -17,6 +17,7 @@ server.listen(port, host, () => {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    supervisor.shutdown(); // a session is not left running with nothing watching it
     server.close(() => {
       db.close();
       process.exit(0);

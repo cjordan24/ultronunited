@@ -225,12 +225,12 @@ test('the Memory field counts what is stored, a final handoff takes no test resu
   await field.getByRole('link', { name: /Open History/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
 
-  // The four Phase 4 capabilities and the handoff pre-fill are marked implemented; Phase 5 stays planned.
+  // The four Phase 4 capabilities and the handoff pre-fill are marked implemented. (Since Phase 5, so is the item that followed them.)
   await page.locator('.capabilities summary').click();
   for (const done of ['Git history reading', 'Architectural decision records', 'Screenshot baselines', 'Final handoffs start with the test runs']) {
     await expect(page.locator('.capabilities li', { hasText: done }).locator('.badge.ok')).toHaveCount(1);
   }
-  await expect(page.locator('.capabilities li', { hasText: 'populated from recorded execution evidence' }).locator('.badge.planned')).toHaveCount(1);
+  await expect(page.locator('.capabilities li', { hasText: 'populated from recorded execution evidence' }).locator('.badge.ok')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'New handoff' }).click();
   await page.getByLabel('Title').fill('Invoicing: final');

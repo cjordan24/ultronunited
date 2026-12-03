@@ -22,14 +22,14 @@ test('six navigation areas, each stating what is implemented and planned', async
 test('Mission Monitor shows no fabricated activity', async ({ page }) => {
   await page.goto('/#/mission-monitor');
   await expect(page.getByText('No sessions to show')).toBeVisible();
-  // Three capabilities are real: planning status (Phase 2.1) and, since Phase 3, what installed hooks
-  // record. Everything that needs a supervised session must still be marked planned.
-  await expect(page.locator('.capabilities .badge.ok')).toHaveCount(3);
-  for (const done of ['Planning status from stored records', 'Recorded test executions', 'Scope-violation detection']) {
+  // Five capabilities are real: planning status (Phase 2.1), what installed hooks record (Phase 3) and,
+  // since Phase 5, managed sessions and their measured usage. Orchestration is still marked planned.
+  await expect(page.locator('.capabilities .badge.ok')).toHaveCount(5);
+  for (const done of ['Planning status from stored records', 'Recorded test executions', 'Scope-violation detection', 'Managed Claude Code sessions', 'Measured token, cost, and duration']) {
     await expect(page.locator('.capabilities li', { hasText: done }).locator('.badge.ok')).toHaveCount(1);
   }
-  await expect(page.locator('.capabilities .badge.planned')).toHaveCount(3);
-  for (const planned of ['Managed Claude Code sessions', 'Measured token, cost, and duration', 'Worktree-isolated']) {
+  await expect(page.locator('.capabilities .badge.planned')).toHaveCount(1);
+  for (const planned of ['Worktree-isolated']) {
     await expect(page.locator('.capabilities li', { hasText: planned }).locator('.badge.planned')).toHaveCount(1);
   }
   // With no hooks installed anywhere, nothing is reported as having happened.

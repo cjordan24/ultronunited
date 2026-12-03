@@ -1,6 +1,6 @@
 // Enforcement for one mission: preview what an install would write, install or uninstall it, and
 // read what the installed hooks have reported. Everything listed is a stored record of a real
-// hook call; Mission Control does not start or watch sessions.
+// hook call. Sessions Mission Control launches are shown by Sessions.tsx.
 import { useState, type FormEvent } from 'react';
 import { FAILURE_CLASSES, type Assignment, type BlockedAction, type Enforcement, type FailureClass, type Install, type InstallPlan, type TestRun } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';

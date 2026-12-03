@@ -1,0 +1,85 @@
+{
+  "session": {
+    "id": "c2971878-f74e-4c64-8623-71c51d249e5b",
+    "projectId": "32f36f82-91bd-4a71-80f6-bcaeaca38ae5",
+    "assignmentId": "7c82d681-2420-40cb-8e91-0a54073ba400",
+    "status": "Completed",
+    "model": "claude-haiku-5-5",
+    "permissionMode": "acceptEdits",
+    "budgetUsd": 0.4,
+    "maxMinutes": 5,
+    "maxAgents": 1,
+    "blockLimit": 5,
+    "claudeSessionId": "421bd7fc-7995-4c87-a326-83685580c50f",
+    "claudeVersion": "2.1.335",
+    "startedAt": "2026-12-03T21:45:08.772Z",
+    "endedAt": "2026-12-03T21:45:21.149Z",
+    "exitStatus": 0,
+    "endReason": "The session reported that it finished.",
+    "costUsd": 0.00624594,
+    "durationMs": 12370,
+    "numTurns": 3,
+    "tokens": {
+      "input": 6,
+      "output": 1716,
+      "cacheRead": 70974,
+      "cacheCreation": 23388,
+      "final": true
+    },
+    "resultText": "Both edits failed, so nothing was changed.\n\n1. **notes.txt: failed.** I called Edit with an empty `old_string`, which the tool treats as \"create a new file.\" It rejected the call with \"Cannot create new file - file already exists.\" I did not retry.\n2. **other.txt: failed.** Same call, same error. I made this one attempt because it's a separate file, not a retry of step 1.\n\nBoth failures came from my call, not a permission block. I didn't Read either file first, so I don't know their contents. Appending needs an `old_string` that matches existing text, such as the last line, so the edit can be ",
+    "denials": [],
+    "agentsLaunched": [],
+    "eventCount": 5,
+    "blockedCount": 0
+  },
+  "events": [
+    [
+      "started",
+      null,
+      "",
+      null,
+      null,
+      "Claude Code 2.1.335 started with the model claude-haiku-5-5."
+    ],
+    [
+      "tool",
+      "Edit",
+      "notes.txt",
+      null,
+      true,
+      ""
+    ],
+    [
+      "tool",
+      "Edit",
+      "other.txt",
+      null,
+      true,
+      ""
+    ],
+    [
+      "text",
+      null,
+      "",
+      null,
+      null,
+      "Both edits failed, so nothing was changed.\n\n1. **notes.txt: failed.** I called Edit with an empty `old_string`, which th"
+    ],
+    [
+      "ended",
+      null,
+      "",
+      null,
+      null,
+      "The session reported that it finished."
+    ]
+  ],
+  "blockedByHooks": [],
+  "scopeRequests": [],
+  "missionState": "Completed",
+  "files": {
+    "notes.txt": "first line\n",
+    "other.txt": "do not change\n"
+  }
+}
+After uninstall, .claude exists in the throwaway repository: false

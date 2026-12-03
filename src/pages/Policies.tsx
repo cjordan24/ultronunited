@@ -29,7 +29,7 @@ export function Policies() {
     <>
       <ModuleHeader module="policies" />
       <div className="notice">
-        Rules are stored and exported with every assignment. They are not yet enforced on a running session: hook-based enforcement is planned for Phase 3.
+        Rules are stored and exported with every assignment. The rules that can be checked mechanically are enforced by hooks in a project where a mission's enforcement is installed; the rest are instructions the session is given.
       </div>
       <Field label="Showing rules for">
         <select value={scope} onChange={(e) => setScope(e.target.value)}>
@@ -65,7 +65,7 @@ export function Policies() {
 
       <section className="panel">
         <div className="row"><h2 className="grow">Resource profiles</h2><span className="badge planned">Advisory · retry limit enforced where installed</span></div>
-        <p className="muted">Starting defaults chosen per assignment. Advisory, with one exception: the retry limit is enforced by hooks in a project where a mission's enforcement is installed. Agent and model limits wait for the execution supervisor (Phase 5).</p>
+        <p className="muted">Starting defaults chosen per assignment. Advisory, with one exception: the retry limit is enforced by hooks in a project where a mission's enforcement is installed. In a session Mission Control launches, the agent limit is also enforced: a session that starts more different subagents is stopped. The testing and model lines remain advice; the model is the one you pick at launch.</p>
         <div className="scroll-x">
           <table>
             <thead><tr><th>Profile</th><th>Agents</th><th>Retries</th><th>Testing</th><th>Models</th></tr></thead>
