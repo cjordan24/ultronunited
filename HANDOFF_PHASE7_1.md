@@ -1,7 +1,7 @@
 # Handoff: Phase 7.1 (Mission Control Cloud as one workspace)
 
 - Written: 2026-12-03. Request: "Redo this, UI to condense the functionality into one page and remove all text boxes. Don't forget the important lessons of UI from phase 6." You clarified that "text boxes" means explanatory text blocks. Input fields stay where something is created or edited.
-- Committed on `main` and pushed, which redeploys https://lodestar-general.vercel.app (live check below).
+- Committed as `19589eb` on `main` and pushed. Vercel built it (`lodestar-general-md0hkqxnd`, Ready), and https://lodestar-general.vercel.app is the new workspace. On the live site at 1440×900 and 390×844, Monitor, Discover, Bot farm, New project, Settings, the old `#/home` and a live handoff all fit the screen. There is one canvas and no console errors. Screenshots: `evidence/screenshots/phase7_1/live-*`.
 - No server logic changed. The three API routes, the access rules and the GitHub reading are as in Phase 7, and so are the 23 unit tests.
 
 ## What changed
