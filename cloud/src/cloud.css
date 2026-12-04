@@ -1,0 +1,46 @@
+/* Mission Control Cloud: additions to the local stylesheet (../../src/styles.css).
+   Same rules as Phase 6.1: one header, one orb, one inspector, the document never scrolls. */
+html, body { overflow: hidden; }
+
+/* No composer dock: header, then orb and inspector side by side. */
+.ws.cloud { grid-template: "head head" auto "stage panel" minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 36vw, 500px); }
+
+/* The ring of stations sits on the same square as the orb. */
+.cloud-orb { position: relative; width: calc(min(100cqw, 100cqh) * 0.92); aspect-ratio: 1; container-type: inline-size; }
+.cloud-orb > .orb-stage { position: absolute; inset: 6%; width: auto; }
+.cloud-orb.tight { width: calc(min(100cqw, 100cqh) * 0.98); }
+.cloud-orb.tight > .orb-stage { inset: 0; }
+.stations { list-style: none; margin: 0; padding: 0; }
+.stations li { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
+.stations button { font: inherit; cursor: pointer; }
+
+.ws-head select { flex: 0 1 22rem; }
+.ws-head a.badge { text-decoration: none; }
+
+input[type='password'], input[type='search'], input:not([type]) { width: 100%; font: inherit; color: inherit; background: rgba(0, 0, 0, 0.34); border: 1px solid var(--border); border-radius: 14px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); padding: 0.5rem 0.75rem; min-height: 44px; }
+.search { margin-bottom: 0.5rem; }
+.field > span { font-weight: 600; font-size: 0.88rem; }
+.warn { color: #ffd8a8; }
+.badge.warn { color: #ffd8a8; background: rgba(255, 170, 80, 0.16); }
+.badge.plain { color: var(--muted); background: var(--planned-bg); }
+.badge.accent { color: var(--accent); background: var(--accent-bg); }
+.rows .badge { flex: none; }
+.rows .file { display: flex; align-items: center; gap: 0.5rem; justify-content: space-between; min-height: 44px; padding: 0.2rem 0.4rem 0.2rem 0.75rem; border: 1px solid var(--border); border-radius: 14px; background: rgba(255, 255, 255, 0.045); }
+.rows .file code { flex: 1; min-width: 0; }
+.rows .file .btn { width: auto; flex: none; justify-content: center; }
+.cmd { display: flex; gap: 0.5rem; align-items: flex-start; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border); border-radius: 14px; padding: 0.5rem 0.6rem; margin: 0.4rem 0 0.6rem; }
+.cmd code { flex: 1; }
+.chips.picks button { min-height: 44px; }
+.steps a { color: inherit; text-decoration: none; display: inline-flex; gap: 0.3em; min-height: 24px; align-items: center; }
+.inspector-title .eyebrow:has(.steps) { margin-top: 0.1rem; }
+
+@media (max-height: 520px) and (min-width: 600px) {
+  .ws.cloud { grid-template: "head head" auto "stage panel" minmax(0, 1fr) / minmax(0, 0.8fr) minmax(0, 1.2fr); }
+}
+@media (max-width: 760px) {
+  .ws.cloud { grid-template: "head" auto "stage" minmax(0, 1fr) "panel" auto / minmax(0, 1fr); }
+  .ws.cloud .ws-panel { max-height: 40dvh; }
+  .ws.cloud.open { grid-template-rows: auto minmax(64px, 13dvh) minmax(0, 1fr); }
+  .ws.cloud.open .ws-panel { max-height: none; }
+  .stations button { font-size: 0.74rem; padding: 0.2rem 0.45rem; }
+}

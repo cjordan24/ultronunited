@@ -11,9 +11,16 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "types": ["node"],
-    // The standard agents are imported from ../server/agents.ts, whose types come from
-    // ../shared/schemas.ts (zod). Resolve zod from this package so the cloud app builds alone.
-    "paths": { "zod": ["./node_modules/zod"] }
+    // The standard agents (../server/agents.ts, typed by ../shared/schemas.ts with zod) and the orb
+    // (../src/orb) live outside this package. Resolve their imports from this package so the cloud
+    // app builds alone, as it does on Vercel where the repository root has no node_modules.
+    "paths": {
+      "zod": ["./node_modules/zod"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom": ["./node_modules/@types/react-dom"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"]
+    }
   },
   "include": ["api", "lib", "src", "tests", "vite.config.ts"]
 }

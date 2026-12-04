@@ -1,0 +1,13 @@
+
+> mission-control-cloud@0.7.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 46 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.74 kB │ gzip:  0.45 kB
+dist/assets/index-FSFsBb_p.css   27.38 kB │ gzip:  6.65 kB
+dist/assets/index-kiu72o6K.js   297.52 kB │ gzip: 93.82 kB
+✓ built in 989ms

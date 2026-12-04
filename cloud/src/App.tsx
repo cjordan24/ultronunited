@@ -1,97 +1,130 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api, type SessionState } from './api.ts';
-import { useSaved } from './store.ts';
-import { Agents } from './views/Agents.tsx';
-import { Discover } from './views/Discover.tsx';
-import { Monitor } from './views/Monitor.tsx';
-import { blankKit, NewProject } from './views/NewProject.tsx';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Orb } from '../../src/orb/Orb.tsx';
+import { buildTopology, CORE_ID } from '../../src/orb/topology.ts';
+import { api, ApiError, type ReposResponse, type SessionState } from './api.ts';
+import { AgentPanel, AgentsPanel, NewAgentPanel } from './panels/Agents.tsx';
+import { KitPanel, KitsPanel } from './panels/Kits.tsx';
+import { MonitorPanel, problems, RepoPanel } from './panels/Monitor.tsx';
+import { SettingsPanel } from './panels/Settings.tsx';
+import { ToolPanel, ToolsPanel } from './panels/Tools.tsx';
+import { go, href, stationOf, useRoute, type Station } from './route.ts';
+import { STANDARD_AGENTS, useSaved } from './store.ts';
+import { WorkspaceContext, type Workspace } from './workspace.tsx';
 
-const ROUTES = [
-  { hash: '#/home', label: 'Monitor' },
-  { hash: '#/discover', label: 'Discover' },
-  { hash: '#/agents', label: 'Bot farm' },
-  { hash: '#/new', label: 'New project' },
-  { hash: '#/settings', label: 'Settings' },
-] as const;
-type Hash = (typeof ROUTES)[number]['hash'];
-
-const current = (): Hash => (ROUTES.find((r) => location.hash.startsWith(r.hash))?.hash ?? '#/home');
+// The four stations on the orb's ring. Each is a real button, so the app works without the canvas.
+const STATIONS: Array<{ key: Station; label: string; glyph: string; rgb: string; to: string[]; x: number; y: number }> = [
+  { key: 'monitor', label: 'Monitor', glyph: '◎', rgb: '255 140 48', to: [], x: 14, y: 10 },
+  { key: 'discover', label: 'Discover', glyph: '◈', rgb: '255 200 87', to: ['tools'], x: 86, y: 12 },
+  { key: 'farm', label: 'Bot farm', glyph: '▲', rgb: '232 44 62', to: ['agents'], x: 88, y: 88 },
+  { key: 'kits', label: 'New project', glyph: '➤', rgb: '250 232 190', to: ['kits'], x: 12, y: 90 },
+];
 
 export function App() {
-  const [route, setRoute] = useState<Hash>(current);
-  const [session, setSession] = useState<SessionState | null>(null);
-  const [sessionError, setSessionError] = useState<string | null>(null);
+  const route = useRoute();
   const [saved, update] = useSaved();
-  const [kitId, setKitId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const on = () => setRoute(current());
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
+  const [session, setSession] = useState<SessionState | null>(null);
+  const [repos, setRepos] = useState<ReposResponse | null>(null);
+  const [reposError, setReposError] = useState<string | null>(null);
+  const [loadingRepos, setLoadingRepos] = useState(false);
 
   const refreshSession = useCallback(() => {
-    api.session().then((s) => { setSession(s); setSessionError(null); }, (e: Error) => setSessionError(e.message));
+    api.session().then(setSession, (e: Error) => setReposError(e.message));
   }, []);
   useEffect(refreshSession, [refreshSession]);
 
+  const ready = !!session && !session.blocked && (!session.passcodeRequired || session.signedIn);
+  const refreshRepos = useCallback(() => {
+    setLoadingRepos(true);
+    setReposError(null);
+    api.repos().then(setRepos, (e: Error) => {
+      if (e instanceof ApiError && e.status === 401) refreshSession();
+      setReposError(e.message);
+    }).finally(() => setLoadingRepos(false));
+  }, [refreshSession]);
+  useEffect(() => { if (ready) refreshRepos(); }, [ready, refreshRepos]);
+
+  // The visible height follows an on-screen keyboard, so the document never scrolls.
   useEffect(() => {
-    document.title = `${ROUTES.find((r) => r.hash === route)?.label} · Mission Control Cloud`;
-  }, [route]);
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const fit = () => document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
+    fit();
+    vv.addEventListener('resize', fit);
+    return () => vv.removeEventListener('resize', fit);
+  }, []);
 
-  const startKitFromSaved = () => {
-    const k = blankKit(saved.savedTools);
-    update((s) => ({ ...s, kits: [k, ...s.kits] }));
-    setKitId(k.id);
-    location.hash = '#/new';
-  };
+  const agents = useMemo(() => [...STANDARD_AGENTS, ...saved.agents], [saved.agents]);
+  const topology = useMemo(() => buildTopology(agents), [agents]);
+  const kit = route.panel === 'kit' ? saved.kits.find((k) => k.id === route.id) : null;
+  const highlight = useMemo(() => (kit && route.panel === 'kit' && route.step === 'agents' ? new Set(kit.agentIds) : undefined), [kit, route]);
+  const active = route.panel === 'agent' ? route.id : null;
+  const station = stationOf(route);
+
+  // On a stage too small for 44 px targets that don't overlap, the orb is a backdrop and the
+  // inspector's "Go to" control carries the same destinations. The orb stays mounted.
+  const stage = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(false);
+  useEffect(() => {
+    const sizes = new ResizeObserver(([entry]) => setTight(Math.min(entry.contentRect.width, entry.contentRect.height) < 372));
+    sizes.observe(stage.current!);
+    return () => sizes.disconnect();
+  }, []);
+  const open = route.panel !== 'core';
+
+  useEffect(() => {
+    const names: Record<string, string> = { core: 'Monitor', repo: 'Repository', tools: 'Discover', tool: 'Discover', agents: 'Bot farm', agent: 'Bot farm', 'agent-new': 'Bot farm', kits: 'New project', kit: 'New project', settings: 'Settings' };
+    document.title = `${names[route.panel]} · Mission Control Cloud`;
+  }, [route.panel]);
+
+  const attention = repos?.repos.filter((r) => problems(r).length > 0).length ?? 0;
+  const ws: Workspace = { route, session, repos, reposError, loadingRepos, refreshRepos, refreshSession, saved, update, agents };
 
   return (
-    <div className="app">
-      <header className="top">
-        <a className="brand" href="#/home"><span className="brand-mark" aria-hidden="true">◎</span> Mission Control <span className="muted">Cloud</span></a>
-        <nav aria-label="Sections">
-          {ROUTES.map((r) => <a key={r.hash} href={r.hash} aria-current={route === r.hash ? 'page' : undefined}>{r.label}</a>)}
-        </nav>
-        {session?.signedIn && (
-          <button type="button" className="btn small" onClick={() => api.signOut().finally(refreshSession)}>Sign out</button>
-        )}
-      </header>
-      <main>
-        {sessionError && route === '#/home' && <p className="error view" role="alert">{sessionError}</p>}
-        {route === '#/home' && <Monitor session={session} onSession={refreshSession} />}
-        {route === '#/discover' && <Discover saved={saved} update={update} onStartKit={startKitFromSaved} />}
-        {route === '#/agents' && <Agents saved={saved} update={update} />}
-        {route === '#/new' && <NewProject saved={saved} update={update} selected={kitId ?? saved.kits[0]?.id ?? null} onSelect={setKitId} />}
-        {route === '#/settings' && <Settings session={session} />}
-      </main>
-    </div>
-  );
-}
+    <WorkspaceContext.Provider value={ws}>
+      <div className={`ws cloud${open ? ' open' : ''}`}>
+        <header className="ws-head">
+          <a className="brand" href="#/" aria-label="Mission Control Cloud home"><span className="brand-mark" aria-hidden="true">◎</span></a>
+          <select aria-label="Repository" value={route.panel === 'repo' ? route.repo : ''} onChange={(e) => (e.target.value ? go('repo', ...e.target.value.split('/')) : go())}>
+            <option value="">{repos ? `All repositories${attention ? ` · ${attention} need attention` : ''}` : 'Repositories'}</option>
+            {repos?.repos.map((r) => <option key={r.repo} value={r.repo}>{r.repo}</option>)}
+          </select>
+          {session?.mode === 'public' && <a className="badge planned ws-state" href={href('settings')}>Public only</a>}
+          {session?.signedIn && <span className="badge ok ws-state">Signed in</span>}
+          <a className="btn icon" href={href('settings')} aria-label="Settings">⚙</a>
+        </header>
 
-function Settings({ session }: { session: SessionState | null }) {
-  return (
-    <div className="view">
-      <p className="eyebrow">Settings</p>
-      <h1>How this is set up</h1>
-      <section className="panel">
-        <h2>Server settings (Vercel → Project → Settings → Environment Variables)</h2>
-        <dl className="facts wide">
-          <div><dt><code>GITHUB_TOKEN</code></dt><dd>{session ? (session.tokenConfigured ? 'Set' : 'Not set') : '…'}. A fine-grained, read-only token for the repositories below (Contents, Metadata, Pull requests, Actions, Deployments: read). Without it only public repositories show.</dd></div>
-          <div><dt><code>MC_PASSCODE</code></dt><dd>{session ? (session.passcodeRequired ? 'Set' : 'Not set') : '…'}. Required before the token is used. Use a long one; it protects your repository activity.</dd></div>
-          <div><dt><code>MC_REPOS</code></dt><dd>Comma-separated <code>owner/name</code> list. Now: {session?.repos.length ? session.repos.join(', ') : 'hidden until signed in'}.</dd></div>
-        </dl>
-        <p className="muted small">After changing a variable, redeploy for it to take effect.</p>
-      </section>
-      <section className="panel">
-        <h2>What this version does and does not do</h2>
-        <ul>
-          <li>Reads GitHub only, with GET requests, for the listed repositories. It never writes to GitHub.</li>
-          <li>Agents, kits and saved tools are stored in this browser. Export them from Bot farm to keep a copy or move them.</li>
-          <li>It never runs an agent, starts Claude Code or calls a model. The local Mission Control (<code>npm start</code> on your Mac) does supervised runs.</li>
-          <li>The tool catalog is curated by hand from official sources; a weekly GitHub Action checks that every link still answers.</li>
-        </ul>
-      </section>
-    </div>
+        <div className="ws-stage" ref={stage} onClick={(e) => { if (e.target === e.currentTarget && open) go(); }}>
+          {/* One orb for every view. It is never unmounted; selecting something only turns it toward the selection. */}
+          <div className={`cloud-orb${tight ? ' tight' : ''}`}>
+            <Orb topology={topology} active={active} highlight={highlight} backdrop={tight} showFields={false} agentsLabel="Agents"
+              onNode={(n) => (n.id === CORE_ID ? go() : go('agent', n.id))} />
+            {!tight && (
+              <ul className="stations" aria-label="Stations">
+                {STATIONS.map((s) => (
+                  <li key={s.key} style={{ left: `${s.x}%`, top: `${s.y}%` }} className={`orb-field${station === s.key ? ' active' : ''}`}>
+                    <button type="button" aria-pressed={station === s.key} onClick={() => go(...s.to)} style={{ '--hue': `rgb(${s.rgb})` } as CSSProperties}>
+                      <span aria-hidden="true">{s.glyph}</span> {s.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <aside className="ws-panel">
+          {route.panel === 'core' && <MonitorPanel />}
+          {route.panel === 'repo' && <RepoPanel key={route.repo} repo={route.repo} handoff={route.handoff} />}
+          {route.panel === 'tools' && <ToolsPanel />}
+          {route.panel === 'tool' && <ToolPanel key={route.id} id={route.id} />}
+          {route.panel === 'agents' && <AgentsPanel />}
+          {route.panel === 'agent' && <AgentPanel key={`${route.id}/${route.view}`} id={route.id} view={route.view} />}
+          {route.panel === 'agent-new' && <NewAgentPanel />}
+          {route.panel === 'kits' && <KitsPanel />}
+          {route.panel === 'kit' && <KitPanel key={route.id} id={route.id} step={route.step} />}
+          {route.panel === 'settings' && <SettingsPanel />}
+        </aside>
+      </div>
+    </WorkspaceContext.Provider>
   );
 }
