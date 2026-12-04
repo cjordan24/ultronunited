@@ -1,0 +1,41 @@
+
+> mission-control-cloud@0.7.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/ultron united/ultronunited/cloud
+
+ ❯ tests/auth.test.ts (8 tests | 1 failed) 880ms
+   ❯ readEnv (1)
+     × uses the default repositories and drops malformed names 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/auth.test.ts > readEnv > uses the default repositories and drops malformed names
+AssertionError: expected [ 'a/b', '../x', 'c/d' ] to deeply equal [ 'a/b', 'c/d' ]
+
+- Expected
++ Received
+
+  [
+    "a/b",
++   "../x",
+    "c/d",
+  ]
+
+ ❯ tests/auth.test.ts:10:74
+      8|   it('uses the default repositories and drops malformed names', () => {
+      9|     expect(readEnv({}).repos).toEqual(DEFAULT_REPOS);
+     10|     expect(readEnv({ MC_REPOS: 'a/b, bad name, ../x, c/d, a/b' }).repo…
+       |                                                                          ^
+     11|     expect(readEnv({ MC_PASSCODE: '  ', GITHUB_TOKEN: '' })).toMatchOb…
+     12|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 22 passed (23)
+   Start at  20:38:14
+   Duration  1.34s (tests 64%, transform 31%, import 4%, worker 1%)
+

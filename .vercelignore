@@ -1,0 +1,11 @@
+# Vercel builds cloud/ (Root Directory) and imports server/agents.ts and shared/schemas.ts.
+# Nothing else outside cloud/ is needed.
+node_modules
+/data
+/evidence
+/tests
+/test-results
+/playwright-report
+/.e2e-data*
+/cloud/dist
+*.zip

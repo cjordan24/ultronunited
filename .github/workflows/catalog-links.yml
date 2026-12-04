@@ -1,0 +1,18 @@
+# Weekly check that every source link in the Mission Control Cloud tool catalog still answers.
+# A failure here means an entry in cloud/src/catalog.ts needs updating; GitHub emails the repository owner.
+name: Catalog links
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node cloud/scripts/check-links.mjs

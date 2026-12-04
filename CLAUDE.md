@@ -32,6 +32,13 @@ Local-first supervisor for Claude Code projects. At **Phase 6.1**: the six phase
 - Copying or exporting starts nothing. `GET /api/assignments/:id/claude-prompt.md` (`claudeCodePrompt` in `server/render.ts`) only composes the existing mission Markdown and deployment instructions, limited to items the user stated or accepted, and names what is undecided. Do not give it a side effect or let it include unaccepted work.
 - Run only the tests a change can affect. Never weaken a test to make it pass.
 
+## Mission Control Cloud (`cloud/`, Phase 7, `BRIEF_PHASE7_CLOUD.md`)
+- A separate Vite app plus Vercel functions, deployed to the Vercel project `lodestar11/lodestar-general` (Root Directory `cloud`) at https://lodestar-general.vercel.app. It has its own `package.json`, tests (`npm --prefix cloud test`) and build. The local app's rules about sessions, hooks and managed repositories don't apply there, because it has none of those. The one-workspace rule (no navigation bar) is for the local app only.
+- It never runs an agent, starts Claude Code, calls a model or writes to GitHub. `cloud/lib/github.ts` makes GET requests only, only for repositories in `MC_REPOS`, and keeps only the fields in its types. Repository text is shown as text, never as HTML.
+- `GITHUB_TOKEN` is used only when `MC_PASSCODE` is also set; then every data route needs the signed session cookie (`cloud/lib/auth.ts`). No route may return either secret.
+- Agents, kits and saved tools live in the browser's localStorage only. The standard agents come from `server/agents.ts`; do not copy them.
+- Every catalog entry in `cloud/src/catalog.ts` cites its source and the date its link was checked. Install commands come from the project's own README or the Claude Code docs. `.github/workflows/catalog-links.yml` checks the links weekly.
+
 ## Layout
 - `shared/` schemas (Zod) and the feature ledger, used by server and UI
 - `server/` node:http API, SQLite (`db.ts`, `store.ts`), repo scanner, agent library, Markdown exporters, pre-pass (`prepass.ts`), model access (`llm.ts`, `analysis.ts`), agent factory (`factory.ts`), policy engine (`policy.ts`), reversible installer (`install.ts`), hook endpoints and test-run records (`hooks.ts`), Git history and records (`history.ts`), feature inventory (`inventory.ts`), screenshot store (`screenshots.ts`), session supervisor (`sessions.ts`), worktree manager (`worktrees.ts`), orchestrator (`runs.ts`)
