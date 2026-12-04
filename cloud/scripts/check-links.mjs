@@ -8,7 +8,8 @@ const prefixes = {
   API: 'https://platform.claude.com/docs/en/',
 };
 const urls = new Set();
-for (const m of source.matchAll(/url: '(https:\/\/[^']+)'/g)) urls.add(m[1]);
+// Source links only. An MCP server endpoint (`type: 'http', url: ...`) needs credentials, so it isn't checked.
+for (const m of source.matchAll(/(?<!type: 'http', )url: '(https:\/\/[^']+)'/g)) urls.add(m[1]);
 for (const m of source.matchAll(/\b(CC|API)\('([^']+)'\)/g)) urls.add(prefixes[m[1]] + m[2]);
 for (const m of source.matchAll(/refServer\('([^']+)'\)/g)) urls.add(`https://github.com/modelcontextprotocol/servers/tree/main/src/${m[1]}`);
 
