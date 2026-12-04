@@ -43,9 +43,8 @@ export function Records({ projectId }: { projectId: string }) {
       .then(() => { reload(); return findCandidates(); }, fail);
 
   return (
-    <section className="panel" aria-label="Project record">
+    <section aria-label="Project record">
       <div className="row">
-        <h2 className="grow">Decisions, known bugs and failed approaches</h2>
         <button className="btn" onClick={findCandidates}>Find candidates in handoff files</button>
         <button className="btn primary" onClick={() => setAdding((a) => !a)}>{adding ? 'Cancel' : 'Add a record'}</button>
       </div>

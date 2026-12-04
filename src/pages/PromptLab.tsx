@@ -1,88 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { RESOURCE_PROFILE_DEFS } from '../../shared/features.ts';
 import { ASSIGNMENT_SECTIONS, type Assignment, type AssignmentItem, type AssignmentStructure, type Project, type SectionKey } from '../../shared/schemas.ts';
-import { api, get } from '../api.ts';
-import { Empty, ErrorNote, Field, ModuleHeader, useData, when } from '../ui.tsx';
+import { api } from '../api.ts';
+import { href } from '../route.ts';
+import { ErrorNote, Field, when } from '../ui.tsx';
 import { AnalysisPanel, ScopeRequests } from './Analysis.tsx';
 
-export function PromptLab() {
-  const { data: assignments, error, reload } = useData(() => get<Assignment[]>('/assignments'));
-  const { data: projects } = useData(() => get<Project[]>('/projects'));
-  const [selectedId, setSelectedId] = useState<string | null>(() => {
-    const requested = sessionStorage.getItem('mc.open-assignment'); // set when a mission is opened from the orb
-    sessionStorage.removeItem('mc.open-assignment');
-    return requested;
-  });
-  const [creating, setCreating] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const selected = assignments?.find((a) => a.id === selectedId) ?? null;
-  const showForm = creating || assignments?.length === 0;
-
-  async function create(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    try {
-      const created = await api<Assignment>('POST', '/assignments', {
-        projectId: form.get('projectId') || null, title: form.get('title'), originalPrompt: form.get('prompt'),
-      });
-      setFormError(null);
-      setCreating(false);
-      setSelectedId(created.id);
-      reload();
-    } catch (err) {
-      setFormError((err as Error).message);
-    }
-  }
-
-  return (
-    <>
-      <ModuleHeader module="prompt-lab" actions={assignments && assignments.length > 0 && <button className="btn primary" onClick={() => setCreating((c) => !c)}>{creating ? 'Cancel' : 'New assignment'}</button>} />
-      <div className="notice">
-Mission Control stores the original prompt untouched. Analysis proposes structure as recommendations; nothing it proposes is binding until you accept it. Nothing here launches any work.
-      </div>
-      <ErrorNote error={error} />
-
-      {showForm && (
-        <form className="panel" onSubmit={create}>
-          <h2>New assignment</h2>
-          <Field label="Title"><input type="text" name="title" required maxLength={160} /></Field>
-          <Field label="Project" hint="Optional. Needed to verify file paths and apply project rules.">
-            <select name="projectId" defaultValue={localStorage.getItem('mc.project') ?? ''}>
-              <option value="">No project</option>
-              {projects?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </Field>
-          <Field label="Original prompt" hint="Saved exactly as entered. It cannot be edited afterwards.">
-            <textarea name="prompt" required rows={8} />
-          </Field>
-          <ErrorNote error={formError} />
-          <button className="btn primary" type="submit">Save prompt and start structuring</button>
-        </form>
-      )}
-
-      {assignments && assignments.length > 0 && (
-        <div className="split">
-          <ul className="list" aria-label="Assignments">
-            {assignments.map((a) => (
-              <li key={a.id}>
-                <button aria-pressed={a.id === selectedId} onClick={() => setSelectedId(a.id)}>
-                  <strong>{a.title}</strong>
-                  <small>{projects?.find((p) => p.id === a.projectId)?.name ?? 'No project'} · {a.state}</small>
-                  <small>{when(a.createdAt)}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {selected
-            ? <Editor key={selected.id} assignment={selected} project={projects?.find((p) => p.id === selected.projectId) ?? null} onSaved={reload} onDeleted={() => { setSelectedId(null); reload(); }} />
-            : <Empty title="Select an assignment">Open one to structure and export it.</Empty>}
-        </div>
-      )}
-    </>
-  );
-}
-
-function Editor({ assignment, project, onSaved, onDeleted }: { assignment: Assignment; project: Project | null; onSaved: () => void; onDeleted: () => void }) {
+// The full structured editor for one mission: every section, wording edits, the resource budget,
+// scope-change requests, and deletion. Opened on request from the mission's review step.
+export function Editor({ assignment, project, onSaved, onDeleted }: { assignment: Assignment; project: Project | null; onSaved: () => void; onDeleted: () => void }) {
   const [structure, setStructure] = useState<AssignmentStructure>(assignment.structure);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -153,7 +79,7 @@ function Editor({ assignment, project, onSaved, onDeleted }: { assignment: Assig
           <a className="btn" href={`/api/assignments/${assignment.id}/export.md?download`}>Download Markdown</a>
           <a className="btn" href={`/api/assignments/${assignment.id}/export.json?download`}>Download JSON</a>
           <a className="btn" href={`/api/assignments/${assignment.id}/export.md`} target="_blank" rel="noreferrer">Preview Markdown</a>
-          <a className="btn" href="#/agent-hq" onClick={() => localStorage.setItem('mc.assignment', assignment.id)}>Build a team in Agent HQ</a>
+          <a className="btn" href={href('mission', assignment.id, 'team')}>Team</a>
           <span className="grow" />
           <button className="btn danger" onClick={() => {
             if (confirm(`Delete the assignment "${assignment.title}" and its saved prompt?`)) api('DELETE', `/assignments/${assignment.id}`).then(onDeleted, (e: Error) => setError(e.message));

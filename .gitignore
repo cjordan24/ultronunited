@@ -7,3 +7,4 @@ playwright-report/
 !evidence/logs/*.log
 .DS_Store
 .e2e-data/
+.e2e-data-*/

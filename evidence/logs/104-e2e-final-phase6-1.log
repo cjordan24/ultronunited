@@ -1,0 +1,137 @@
+
+Running 125 tests using 1 worker
+
+  ✓    1 [flow] › tests/e2e/flow.spec.ts:39:1 › one workspace: the six former areas resolve to inspectors, and the ledger states what is implemented (1.1s)
+  ✓    2 [flow] › tests/e2e/flow.spec.ts:60:1 › Mission Monitor shows no fabricated activity (798ms)
+  ✓    3 [flow] › tests/e2e/flow.spec.ts:86:1 › register a project, edit it, and reopen it after a reload (1.6s)
+  ✓    4 [flow] › tests/e2e/flow.spec.ts:119:1 › view and edit global and project-specific policies (2.0s)
+  ✓    5 [flow] › tests/e2e/flow.spec.ts:158:1 › inspect and export permanent agents (906ms)
+  ✓    6 [flow] › tests/e2e/flow.spec.ts:177:1 › enter a prompt, structure it, and export the assignment with the original preserved (1.4s)
+  ✓    7 [flow] › tests/e2e/flow.spec.ts:217:1 › create a handoff from the template and export it (1.5s)
+  ✓    8 [flow] › tests/e2e/flow.spec.ts:247:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (1.5s)
+  ✓    9 [flow] › tests/e2e/flow.spec.ts:285:1 › raise, approve, and decline scope-change requests, with each outcome in the export (1.6s)
+  ✓   10 [flow] › tests/e2e/flow.spec.ts:315:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (1.3s)
+  ✓   11 [flow] › tests/e2e/flow.spec.ts:354:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (1.6s)
+  ✓   12 [orb] › tests/e2e/orb.spec.ts:49:1 › the orb is the landing view: six fields, nine agents, a core, and one click to each destination (2.0s)
+  ✓   13 [orb] › tests/e2e/orb.spec.ts:80:1 › a field opens into its agents; a shared agent is one definition in every field; back and home work (1.5s)
+  ✓   14 [orb] › tests/e2e/orb.spec.ts:126:1 › keyboard and search reach everything; dialogs close with Escape (1.3s)
+  ✓   15 [orb] › tests/e2e/orb.spec.ts:176:1 › an agent is canonical across views: the edit made earlier shows on the orb, and supervisors still cannot get Edit or Write (679ms)
+  ✓   16 [orb] › tests/e2e/orb.spec.ts:190:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export (3.1s)
+  ✓   17 [orb] › tests/e2e/orb.spec.ts:321:1 › a pending scope decision surfaces at the core and is final once made (960ms)
+
+  ✓   18 [orb] › tests/e2e/orb.spec.ts:350:1 › switching project never mixes missions (902ms)
+  ✓   19 [orb] › tests/e2e/orb.spec.ts:383:1 › Verify, Memory and Govern show stored records only, with nothing presented as execution (1.8s)
+  ✓   20 [orb] › tests/e2e/orb.spec.ts:429:1 › the orb stays usable with motion off and with no canvas at all (3.1s)
+  ✓   21 [orb] › tests/e2e/orb.spec.ts:457:3 › phone › portrait: touch targets, the orb draws back for an inspector, and every destination stays reachable (1.8s)
+  ✓   22 [orb] › tests/e2e/orb.spec.ts:492:3 › phone › landscape: the orb and the mission review fit without sideways scrolling (455ms)
+
+  ✓   23 [orb] › tests/e2e/orb.spec.ts:511:1 › enforcement: preview, install, a blocked edit becomes a scope decision, test runs are recorded, uninstall restores the repository (3.9s)
+  ✓   24 [orb] › tests/e2e/orb.spec.ts:616:1 › measured: idle frame rate and page weight of the overview (recorded, not a target) (3.4s)
+
+  ✓   25 [history] › tests/e2e/phase4.spec.ts:35:1 › set up a repository with a rename, a tag, a handoff file and saved screenshots (492ms)
+  ✓   26 [history] › tests/e2e/phase4.spec.ts:60:1 › Git history: nothing until it is read, then every commit with its identifier, a rename shown as a rename, and the diff on request (1.1s)
+  ✓   27 [history] › tests/e2e/phase4.spec.ts:85:1 › compare two releases: changed files, the rename, and the mission whose accepted file is touched (997ms)
+  ✓   28 [history] › tests/e2e/phase4.spec.ts:103:1 › project record: candidates come from the handoff file, a record exists only once added, and a commit basis is checked (1.4s)
+  ✓   29 [history] › tests/e2e/phase4.spec.ts:132:1 › screenshots: collected from the named folder, no commit assumed, a changed capture is different with its region, an unchanged one adds nothing (2.2s)
+  ✓   30 [history] › tests/e2e/phase4.spec.ts:189:1 › feature inventory: scan candidates can be added; duplicate and obsolete results are labelled candidates with evidence (1.3s)
+  ✓   31 [history] › tests/e2e/phase4.spec.ts:218:1 › the Memory field counts what is stored, a final handoff takes no test results it was not given, and the ledger says what is real (3.2s)
+
+  ✓   32 [sessions] › tests/e2e/phase5.spec.ts:29:1 › set up a repository and two missions (324ms)
+  ✓   33 [sessions] › tests/e2e/phase5.spec.ts:45:1 › a session cannot be launched until enforcement is installed; then the launch shows what it will run and needs a confirmation (1.2s)
+  ✓   34 [sessions] › tests/e2e/phase5.spec.ts:79:1 › launch a session: its events arrive, and its cost, tokens and duration are the reported and measured ones (2.7s)
+  ✓   35 [sessions] › tests/e2e/phase5.spec.ts:120:1 › Verify lists the session from its stored record, the core shows the mission's stored state, and the ledger marks supervision implemented (1.5s)
+  ✓   36 [sessions] › tests/e2e/phase5.spec.ts:148:1 › a running session is shown as running and stops when told to (3.1s)
+  ✓   37 [sessions] › tests/e2e/phase5.spec.ts:197:1 › a final handoff starts with what the session reported, and claims nothing else (1.5s)
+
+  ✓   38 [runs] › tests/e2e/phase6.spec.ts:40:1 › set up a repository and two missions with a two-agent team (347ms)
+  ✓   39 [runs] › tests/e2e/phase6.spec.ts:57:1 › the plan shows each unit before anything starts, and a run needs the confirmation (1.8s)
+  ✓   40 [runs] › tests/e2e/phase6.spec.ts:112:1 › a run shows each unit on its own branch with what it left, and has merged nothing (3.5s)
+  ✓   41 [runs] › tests/e2e/phase6.spec.ts:150:1 › removing a unit whose work exists nowhere else asks first, then removes the worktree and the branch (3.1s)
+  ✓   42 [runs] › tests/e2e/phase6.spec.ts:178:1 › a run in progress is shown in Verify with its units, and the header's Stop run stops all of them (4.1s)
+  ✓   43 [runs] › tests/e2e/phase6.spec.ts:243:1 › a run on a phone-sized screen: no document overflow, Stop and the selected unit within reach (2.9s)
+
+  ✓   44 [workspace] › tests/e2e/phase6_1.spec.ts:42:1 › set up a repository, a project and missions in each state (339ms)
+  ✓   45 [workspace] › tests/e2e/phase6_1.spec.ts:68:1 › one orb and one inspector through core, field, agent, mission and every old address; selection and draft are kept (4.0s)
+  ✓   46 [workspace] › tests/e2e/phase6_1.spec.ts:127:1 › the document never scrolls and the primary action is reachable at seven viewports, empty and full (45.6s)
+  ✓   47 [workspace] › tests/e2e/phase6_1.spec.ts:167:1 › small screen: the composer and its action stay visible when the keyboard takes half the screen, and the layout comes back (990ms)
+  ✓   48 [workspace] › tests/e2e/phase6_1.spec.ts:193:1 › prompt to copied Claude Code prompt: action counts, canonical content, and nothing started (3.7s)
+  ✓   49 [workspace] › tests/e2e/phase6_1.spec.ts:304:1 › a pending scope decision and proposed work are told apart from accepted work, one item at a time (1.5s)
+  ✓   50 [workspace] › tests/e2e/phase6_1.spec.ts:332:1 › opening the run views starts nothing, and a run still needs its plan read and its confirmation ticked (1.7s)
+  ✓   51 [workspace] › tests/e2e/phase6_1.spec.ts:358:1 › a run in progress: Stop is reachable from every inspector, the orb marks only recorded running units, and results open one unit at a time (fixture) (3.6s)
+  ✓   52 [workspace] › tests/e2e/phase6_1.spec.ts:408:1 › a completed unit: commits, files, read-only review and trial merge for the selected unit; nothing merged (fixture) (3.6s)
+  ✓   53 [workspace] › tests/e2e/phase6_1.spec.ts:433:1 › keyboard only, with motion off: the orb is operable, focus is visible, and state is never carried by colour alone (1.1s)
+  ✓   54 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › core-composer (2.3s)
+  ✓   55 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › core-no-mission (2.2s)
+  ✓   56 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › prompt-step (2.1s)
+  ✓   57 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › model-analysis-consent (2.1s)
+  ✓   58 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › review (2.1s)
+  ✓   59 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › team (2.1s)
+  ✓   60 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › export-ready (2.1s)
+  ✓   61 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › pending-scope-approval (2.1s)
+  ✓   62 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › focused-shared-agent (2.1s)
+  ✓   63 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › field-build (2.1s)
+  ✓   64 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › field-verify (2.0s)
+  ✓   65 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › field-release (2.1s)
+  ✓   66 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › memory (2.1s)
+  ✓   67 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › govern (2.1s)
+  ✓   68 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › rules (2.1s)
+  ✓   69 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › project-selector (2.0s)
+  ✓   70 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › run-chooser (2.0s)
+  ✓   71 [desktop] › tests/e2e/screenshots.spec.ts:35:3 › run-plan (2.2s)
+  ✓   72 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › core-composer (3.1s)
+  ✓   73 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › core-no-mission (3.0s)
+  ✓   74 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › prompt-step (2.8s)
+  -   75 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › model-analysis-consent
+  ✓   76 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › review (2.8s)
+  ✓   77 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › team (2.7s)
+  ✓   78 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › export-ready (2.7s)
+  ✓   79 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › pending-scope-approval (2.7s)
+  ✓   80 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › focused-shared-agent (2.7s)
+  ✓   81 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › field-build (2.7s)
+  ✓   82 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › field-verify (2.7s)
+  ✓   83 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › field-release (2.9s)
+  ✓   84 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › memory (2.7s)
+  ✓   85 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › govern (2.7s)
+  ✓   86 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › rules (2.7s)
+  ✓   87 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › project-selector (2.7s)
+  ✓   88 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › run-chooser (2.7s)
+  ✓   89 [mobile] › tests/e2e/screenshots.spec.ts:35:3 › run-plan (2.9s)
+  ✓   90 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › core-composer (3.0s)
+  -   91 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › core-no-mission
+  -   92 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › prompt-step
+  -   93 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › model-analysis-consent
+  ✓   94 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › review (2.9s)
+  ✓   95 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › team (2.7s)
+  ✓   96 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › export-ready (2.7s)
+  -   97 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › pending-scope-approval
+  ✓   98 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › focused-shared-agent (2.9s)
+  -   99 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › field-build
+  -  100 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › field-verify
+  -  101 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › field-release
+  -  102 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › memory
+  -  103 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › govern
+  -  104 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › rules
+  -  105 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › project-selector
+  -  106 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › run-chooser
+  -  107 [landscape] › tests/e2e/screenshots.spec.ts:35:3 › run-plan
+  ✓  108 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › core-composer (2.3s)
+  -  109 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › core-no-mission
+  -  110 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › prompt-step
+  -  111 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › model-analysis-consent
+  ✓  112 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › review (2.1s)
+  ✓  113 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › team (2.1s)
+  ✓  114 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › export-ready (2.1s)
+  -  115 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › pending-scope-approval
+  ✓  116 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › focused-shared-agent (2.1s)
+  -  117 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › field-build
+  -  118 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › field-verify
+  -  119 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › field-release
+  -  120 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › memory
+  -  121 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › govern
+  -  122 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › rules
+  -  123 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › project-selector
+  -  124 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › run-chooser
+  -  125 [reduced-motion] › tests/e2e/screenshots.spec.ts:35:3 › run-plan
+
+  27 skipped
+  98 passed (4.5m)

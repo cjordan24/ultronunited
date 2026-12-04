@@ -1,10 +1,11 @@
-// One inspector for a permanent agent, used both beside the orb and in Agent HQ. It always reads
+// One inspector for a permanent agent, wherever it is opened from. It always reads
 // the canonical definition from the server, so an agent looks the same wherever it is opened.
 // What the agent is for comes first; restrictions, formats and the raw file open on demand.
 import { useState, type ReactNode } from 'react';
 import { AGENT_TOOLS, WRITE_TOOLS, type AgentDefinition } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
 import { ErrorNote, Field, useData } from '../ui.tsx';
+import { Frame } from '../workspace.tsx';
 
 export type Agent = AgentDefinition & { edited: boolean };
 const LISTS = [
@@ -12,39 +13,34 @@ const LISTS = [
   ['reportFormat', 'Reporting format'], ['completionCriteria', 'Completion criteria'],
 ] as const;
 
-export function AgentInspector({ agent, onChanged, children, heading = 'h2' }: { agent: Agent; onChanged: () => void; children?: ReactNode; heading?: 'h1' | 'h2' }) {
+export function AgentInspector({ agent, onChanged, children, back, hue, fields }: { agent: Agent; onChanged: () => void; children?: ReactNode; back?: { to: string[]; label: string }; hue?: string; fields?: string }) {
   const [editing, setEditing] = useState(false);
   const { data: markdown, reload } = useData(() => get<string>(`/agents/${agent.id}.md`), [agent.id]);
   const changed = () => { setEditing(false); onChanged(); reload(); };
-  const Title = heading;
 
   return (
-    <section className="panel inspector" aria-label={`${agent.title} inspector`}>
-      <div className="row">
-        <Title className="grow">{agent.title}</Title>
-        {agent.edited && <span className="badge user">Edited</span>}
-      </div>
-      <p className="muted">Permanent definition · no live execution connected</p>
+    <Frame title={agent.title} eyebrow={`Permanent agent${fields ? ` · ${fields}` : ''}`} label={`${agent.title} inspector`} back={back} hue={hue}
+      foot={(
+        <>
+          <button className="btn" onClick={() => setEditing((e) => !e)}>{editing ? 'Cancel' : 'Edit agent'}</button>
+          <a className="btn primary" href={`/api/agents/${agent.id}.md?download`}>Download {agent.id}.md</a>
+        </>
+      )}>
       {editing ? <AgentEditor key={agent.id} agent={agent} onSaved={changed} /> : (
         <>
-          <p>{agent.purpose}</p>
-          <h3>Responsibilities</h3>
-          <ul className="tight">{agent.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul>
+          <p className="clamp">{agent.purpose}</p>
+          <p className="muted small">A definition, not a running process{agent.edited && <> · <span className="badge user">Edited</span></>} · tools: <span className="mono">{agent.tools.join(', ')}</span></p>
           {children}
-        </>
-      )}
-      <div className="row section">
-        <button className="btn" onClick={() => setEditing((e) => !e)}>{editing ? 'Cancel' : 'Edit agent'}</button>
-        <a className="btn primary" href={`/api/agents/${agent.id}.md?download`}>Download {agent.id}.md</a>
-      </div>
-      {!editing && (
-        <>
+          <details className="more">
+            <summary>Responsibilities · {agent.responsibilities.length}</summary>
+            <ul className="tight">{agent.responsibilities.map((item) => <li key={item}>{item}</li>)}</ul>
+          </details>
           <details className="more">
             <summary>Tools and restrictions</summary>
             <dl className="facts">
               <dt>Identifier</dt><dd className="mono">{agent.id}</dd>
               <dt>Permitted tools</dt><dd className="mono">{agent.tools.join(', ')}</dd>
-              <dt>File access</dt><dd>{agent.tools.includes('Bash') ? 'No Edit or Write tools. Holds Bash, which agent files cannot limit per command; command limits need hooks (Phase 3).' : 'No Edit, Write, or Bash tools.'}</dd>
+              <dt>File access</dt><dd>{agent.tools.includes('Bash') ? 'No Edit or Write tools. Holds Bash, which agent files cannot limit per command; command limits need hooks.' : 'No Edit, Write, or Bash tools.'}</dd>
               <dt>Model preference</dt><dd className="mono">{agent.model}</dd>
               {agent.deterministicFirst && <><dt>Software first</dt><dd>{agent.deterministicFirst}</dd></>}
             </dl>
@@ -57,13 +53,13 @@ export function AgentInspector({ agent, onChanged, children, heading = 'h2' }: {
               <div key={key}><h3>{label}</h3><ul className="tight">{agent[key].map((item) => <li key={item}>{item}</li>)}</ul></div>
             ))}
           </details>
+          <details className="more">
+            <summary>Claude Code agent file</summary>
+            <pre aria-label="Agent Markdown export">{markdown}</pre>
+          </details>
         </>
       )}
-      <details className="more">
-        <summary>Claude Code agent file</summary>
-        <pre aria-label="Agent Markdown export">{markdown}</pre>
-      </details>
-    </section>
+    </Frame>
   );
 }
 

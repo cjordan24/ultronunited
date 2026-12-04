@@ -1,0 +1,2 @@
+
+[record-test] could not start: spawn npx tsc --noEmit ENOENT

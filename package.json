@@ -1,8 +1,8 @@
 {
   "name": "codestar-mission-control",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
-  "description": "Local-first supervisor for Claude Code projects (Phase 6: orchestrated runs in worktrees).",
+  "description": "Local-first supervisor for Claude Code projects (Phase 6.1: one workspace; orchestrated runs in worktrees).",
   "type": "module",
   "engines": {
     "node": ">=22"

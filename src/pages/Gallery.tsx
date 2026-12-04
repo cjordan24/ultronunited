@@ -32,14 +32,13 @@ export function Gallery({ project, missions }: { project: Project; missions: Ass
   const baselineOf = (screen: string) => all.find((s) => s.screen === screen && s.isBaseline) ?? null;
 
   return (
-    <section className="panel" aria-label="Screenshots">
-      <h2>Screenshots</h2>
+    <section aria-label="Screenshots">
       <p className="muted">
         Collected from files a session saved; Mission Control never runs the project. Copies are kept in Mission Control's own data folder, so a baseline survives the original being moved. Only PNG files are collected.
       </p>
       <ErrorNote error={error ?? actionError} />
       {!project.screenshotDir
-        ? <p className="notice">Name this project's screenshot folder under <a href="#/projects">Projects</a> to collect from it.</p>
+        ? <p className="notice">Name this project's screenshot folder under <a href="#/project/knowledge">Project knowledge</a> to collect from it.</p>
         : (
           <form className="row" onSubmit={collect} style={{ alignItems: 'flex-end' }} aria-label="Collect screenshots">
             <div className="grow"><Field label="Commit these were captured at" hint="Optional. Leave empty if you are not sure; none will be assumed."><input type="text" name="commit" className="mono" maxLength={200} /></Field></div>

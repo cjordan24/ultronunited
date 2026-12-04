@@ -26,9 +26,8 @@ export function Inventory({ projectId }: { projectId: string }) {
     api('POST', `/projects/${projectId}/inventory`, { ...c, origin: 'candidate' }).then(() => { reload(); return runScan(); }, fail);
 
   return (
-    <section className="panel" aria-label="Feature inventory">
+    <section aria-label="Feature inventory">
       <div className="row">
-        <h2 className="grow">Feature inventory</h2>
         <button className="btn" onClick={runScan}>Scan for candidates</button>
         <button className="btn primary" onClick={() => setAdding((a) => !a)}>{adding ? 'Cancel' : 'Add a feature'}</button>
       </div>

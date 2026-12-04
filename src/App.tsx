@@ -1,103 +1,226 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { MODULES, type ModuleKey } from '../shared/features.ts';
-import type { Assignment, Project } from '../shared/schemas.ts';
+// The single workspace: one header, the orb, the prompt composer and one inspector. The orb is
+// mounted here once and never leaves; selecting a field, an agent or a mission only changes what
+// the inspector beside it shows. Nothing in this file starts work or calls a model.
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import type { Assignment, Project, Run, Session, Team } from '../shared/schemas.ts';
 import { api, get } from './api.ts';
-import { FIELDS, type FieldKey } from './orb/topology.ts';
-import { AgentHQ } from './pages/AgentHQ.tsx';
+import { Orb } from './orb/Orb.tsx';
+import { buildTopology, CORE_ID, FIELDS } from './orb/topology.ts';
 import type { Agent } from './pages/AgentInspector.tsx';
 import type { SettingsInfo } from './pages/Analysis.tsx';
-import { History } from './pages/History.tsx';
-import { Home, type OrbRoute } from './pages/Home.tsx';
-import { Mission, NewMission } from './pages/Mission.tsx';
-import { MissionMonitor } from './pages/MissionMonitor.tsx';
-import { Policies } from './pages/Policies.tsx';
-import { Projects } from './pages/Projects.tsx';
-import { PromptLab } from './pages/PromptLab.tsx';
-import { go, store, useProjectId } from './state.ts';
-import { ErrorNote, Field, useData } from './ui.tsx';
+import { AgentPanel } from './panels/AgentPanel.tsx';
+import { CorePanel } from './panels/CorePanel.tsx';
+import { FieldPanel } from './panels/FieldPanel.tsx';
+import { MissionPanel } from './panels/MissionPanel.tsx';
+import { ProjectPanel } from './panels/ProjectPanel.tsx';
+import { go, href, parse, type Route } from './route.ts';
+import { store, useMissionId, useProjectId } from './state.ts';
+import { ErrorNote, Field, Ledger, Menu, useData } from './ui.tsx';
+import { ACTIVITY, useWorkspace, WorkspaceContext, type Workspace } from './workspace.tsx';
 
-const PAGES: Record<ModuleKey, () => React.JSX.Element> = {
-  projects: Projects, 'prompt-lab': PromptLab, 'agent-hq': AgentHQ,
-  'mission-monitor': MissionMonitor, history: History, policies: Policies,
-};
-const SHORT: Record<ModuleKey, string> = {
-  projects: 'Projects', 'prompt-lab': 'Prompts', 'agent-hq': 'Agents', 'mission-monitor': 'Monitor', history: 'History', policies: 'Rules',
-};
-
-type Route = { kind: 'orb'; orb: OrbRoute } | { kind: 'new' } | { kind: 'mission'; id: string } | { kind: 'page'; page: ModuleKey };
-
-// Every view has its own address, so reload, back and forward all restore it.
-function parse(): Route {
-  const [head, arg] = window.location.hash.replace(/^#\/?/, '').split('/');
-  if (head in PAGES) return { kind: 'page', page: head as ModuleKey };
-  if (head === 'field' && FIELDS.some((f) => f.key === arg)) return { kind: 'orb', orb: { view: 'field', field: arg as FieldKey } };
-  if (head === 'agent' && arg) return { kind: 'orb', orb: { view: 'agent', id: arg } };
-  if (head === 'mission' && arg === 'new') return { kind: 'new' };
-  if (head === 'mission' && arg) return { kind: 'mission', id: arg };
-  return { kind: 'orb', orb: { view: 'overview' } };
-}
+const elapsed = (from: string, now: number) => { const s = Math.max(0, Math.round((now - Date.parse(from)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function App() {
   const [route, setRoute] = useState<Route>(parse);
   const [palette, setPalette] = useState(false);
   const [settings, setSettings] = useState(false);
   const [projectId, setProjectId] = useProjectId();
+  const [missionId, setMissionId] = useMissionId();
   const { data: projects, reload: reloadProjects } = useData(() => get<Project[]>('/projects'));
+  const { data: agents, error, reload: reloadAgents } = useData(() => get<Agent[]>('/agents'));
+  const { data: all, reload: reloadMissions } = useData(() => get<Assignment[]>('/assignments'));
+  const project = projects?.find((p) => p.id === projectId) ?? null;
+  const missions = useMemo(() => (all ?? []).filter((a) => !project || a.projectId === project.id), [all, project]);
+  const mission = missions.find((a) => a.id === missionId) ?? null;
+  const { data: team, reload: reloadTeam } = useData(() => (mission ? get<Team>(`/assignments/${mission.id}/team`) : Promise.resolve(null)), [mission?.id, mission?.updatedAt]);
+  const scope = project ? `?projectId=${project.id}` : '';
+  const { data: activity, reload: reloadActivity } = useData(() => Promise.all([get<Run[]>(`/runs${scope}`), get<Session[]>(`/sessions${scope}`)]), [scope]);
+  const runs = activity?.[0] ?? [];
+  const sessions = activity?.[1] ?? [];
+  const liveRuns = runs.filter((r) => r.status === 'Running');
+  const liveSessions = sessions.filter((s) => s.status === 'Running' && s.role === 'single');
+  const live = liveRuns.length + liveSessions.length;
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
-    const onHash = () => { setRoute(parse()); reloadProjects(); };
+    const onHash = () => { setRoute(parse()); reloadActivity(); };
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(true); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(true); return; }
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+      // Escape first leaves a field being typed in, so a draft is never lost to it; then it closes the inspector.
+      const el = document.activeElement as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) el.blur();
+      else if (parse().panel !== 'core') go();
     };
     window.addEventListener('hashchange', onHash);
     window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('keydown', onKey); };
-  }, [reloadProjects]);
+    window.addEventListener(ACTIVITY, reloadActivity);
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('keydown', onKey); window.removeEventListener(ACTIVITY, reloadActivity); };
+  }, [reloadActivity]);
 
-  const page = route.kind === 'page' ? route.page : null;
-  const Page = page ? PAGES[page] : null;
+  // While something is recorded as running, its record is re-read; otherwise nothing polls.
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => { setNow(Date.now()); reloadActivity(); }, 1500);
+    return () => clearInterval(timer);
+  }, [live, reloadActivity]);
+  useEffect(() => { if (!live) reloadMissions(); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // An address that names a mission selects it, and its project with it, so a bookmark opens whole.
+  useEffect(() => {
+    if (route.panel !== 'mission' || !all) return;
+    const named = all.find((a) => a.id === route.id);
+    if (!named) return;
+    if (named.id !== missionId) setMissionId(named.id);
+    if (project && named.projectId !== project.id) setProjectId(named.projectId ?? '');
+  }, [route, all]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The on-screen keyboard shrinks the visual viewport; the workspace follows it. Only while the
+  // space is that short does typing a prompt draw the orb back and set the inspector aside; when the
+  // keyboard goes, the layout returns even if the prompt still has focus.
+  const [short, setShort] = useState(false);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const fit = () => { document.documentElement.style.setProperty('--vvh', `${vv.height}px`); setShort(vv.height < 560); };
+    fit();
+    vv.addEventListener('resize', fit);
+    return () => vv.removeEventListener('resize', fit);
+  }, []);
+
+  const topology = useMemo(() => buildTopology(agents ?? [], team?.specialists ?? []), [agents, team]);
+  const members = useMemo(() => new Set([...(team?.permanent.map((p) => p.agentId) ?? []), ...(team?.specialists.map((s) => s.id) ?? [])]), [team]);
+  const running = liveRuns.filter((r) => r.assignmentId === mission?.id).flatMap((r) => r.units.filter((u) => u.status === 'Running').map((u) => u.agentId)).join(' ');
+  const marks = useMemo(() => {
+    const m = new Map<string, 'team' | 'running'>();
+    for (const id of members) m.set(id, 'team');
+    for (const id of running.split(' ').filter(Boolean)) m.set(id, 'running');
+    return m;
+  }, [members, running]);
+
+  const active = route.panel === 'agent' ? route.id : null;
+  // In the mission flow and in Design & Build the orb lights the mission's actual team; any other field lights its own agents.
+  const showTeam = !!mission && members.size > 0 && (route.panel === 'mission' || (route.panel === 'field' && (route.field === 'build' || route.field === 'plan')));
+  const focus = route.panel === 'field' && !showTeam ? route.field : null;
+  const [composing, setComposing] = useState(false);
+  // On a stage too small for 44px targets that do not overlap, the orb is a backdrop and the labelled
+  // "Go to" control in the inspector carries the same destinations. The orb itself stays mounted.
+  const stage = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(false);
+  useEffect(() => {
+    const sizes = new ResizeObserver(([entry]) => setTight(Math.min(entry.contentRect.width, entry.contentRect.height) < 372));
+    sizes.observe(stage.current!);
+    return () => sizes.disconnect();
+  }, []);
+  const open = route.panel !== 'core';
+
+  const ws: Workspace = {
+    route, ready: all !== null, projects: projects ?? [], project, missions, mission, agents: agents ?? [], team, topology, runs, sessions,
+    reload: { projects: reloadProjects, missions: reloadMissions, agents: reloadAgents, team: reloadTeam, activity: reloadActivity },
+    selectProject: (id) => { setProjectId(id); if (id && mission && mission.projectId !== id) setMissionId(''); },
+    selectMission: setMissionId,
+  };
+
+  const stopAll = () => Promise.all([
+    ...liveRuns.map((r) => api('POST', `/runs/${r.id}/stop`, {})), ...liveSessions.map((s) => api('POST', `/sessions/${s.id}/stop`, {})),
+  ]).then(reloadActivity, reloadActivity);
+  const first = liveRuns[0] ?? liveSessions[0];
 
   return (
-    <div className={`shell${page ? ' workspace' : ' cosmos'}`}>
-      <header className="topbar">
-        <a className="brand" href="#/" aria-label="Mission Control home">
-          <span className="brand-mark" aria-hidden="true">✦</span>
-          <span>CodeStar<small>Mission Control</small></span>
-        </a>
-        <label className="project-pick">
-          <span className="muted">Project</span>
-          <select aria-label="Current project" value={projects?.some((p) => p.id === projectId) ? projectId : ''} onChange={(e) => setProjectId(e.target.value)}>
+    <WorkspaceContext.Provider value={ws}>
+      <div className={`ws${open ? ' open' : ''}${composing && short ? ' composing' : ''}`}>
+        <header className="ws-head">
+          <a className="brand" href="#/" aria-label="Mission Control home"><span className="brand-mark" aria-hidden="true">✦</span></a>
+          <select aria-label="Current project" value={project?.id ?? ''} onChange={(e) => { if (e.target.value.startsWith('#')) go(...e.target.value.slice(2).split('/')); else ws.selectProject(e.target.value); }}>
             <option value="">All projects</option>
             {projects?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <optgroup label="Manage">
+              <option value="#/project">Project details…</option>
+              <option value="#/project/new">Register a project…</option>
+            </optgroup>
           </select>
-        </label>
-        <div className="top-actions">
-          <a className="btn pill small-pill" href="#/mission/new">+ New mission</a>
-          <button className="btn icon" onClick={() => setPalette(true)} aria-label="Search" title="Search (Ctrl or ⌘ K)">⌕</button>
-          <button className="btn icon" onClick={() => setSettings(true)} aria-label="Settings" title="Settings">⚙</button>
+          <select aria-label="Current mission" value={mission?.id ?? ''} onChange={(e) => { if (e.target.value) go('mission', e.target.value); else { setMissionId(''); go(); } }}>
+            <option value="">{missions.length ? 'No mission selected' : 'No missions yet'}</option>
+            {missions.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+          </select>
+          {mission && !live && <span className="badge planned ws-state" title="Stored state of the selected mission">{mission.state}</span>}
+          {live > 0 && first && (
+            <span className="ws-live" role="status" aria-label="Recorded as running">
+              <span className="badge ok">▶ Running {elapsed(first.startedAt, now)}</span>
+              <button type="button" className="btn stop" onClick={stopAll}>{live > 1 ? `Stop all (${live})` : liveRuns.length ? 'Stop run' : 'Stop session'}</button>
+            </span>
+          )}
+          <button className="btn icon" onClick={() => setSettings(true)} aria-label="Settings" title="Settings and search (Ctrl or ⌘ K)">⚙</button>
+        </header>
+
+        <div className="ws-stage" ref={stage} onClick={(e) => { if (e.target === e.currentTarget && open) go(); }}>
+          <ErrorNote error={error} />
+          {/* One orb for every view. It is never unmounted; selecting something only turns it toward the selection. */}
+          <Orb topology={topology} focus={focus} active={active} highlight={showTeam ? members : undefined} marks={marks} backdrop={tight}
+            onField={(k) => go('field', k)} onNode={(n) => (n.id === CORE_ID ? go() : go('agent', n.id))} />
         </div>
-        <nav className="nav" aria-label="Modules">
-          <ul>
-            {MODULES.map((m) => (
-              <li key={m.key}>
-                <a href={`#/${m.key}`} aria-current={page === m.key ? 'page' : undefined}>
-                  <span className="nav-full">{m.label}</span>
-                  <span className="nav-short">{SHORT[m.key]}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </header>
-      <main className="main" key={route.kind === 'page' ? route.page : route.kind === 'mission' ? route.id : route.kind}>
-        {route.kind === 'orb' && <Home route={route.orb} />}
-        {route.kind === 'new' && <NewMission />}
-        {route.kind === 'mission' && <Mission id={route.id} />}
-        {Page && <Page />}
-      </main>
-      {palette && <Palette projects={projects ?? []} onClose={() => setPalette(false)} />}
-      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
-    </div>
+
+        <aside className="ws-panel">
+          {route.panel === 'core' && <CorePanel />}
+          {route.panel === 'mission' && <MissionPanel key={route.id} id={route.id} view={route.view} arg={route.arg} />}
+          {route.panel === 'field' && <FieldPanel field={route.field} view={route.view} arg={route.arg} />}
+          {route.panel === 'agent' && <AgentPanel key={route.id} id={route.id} />}
+          {route.panel === 'project' && <ProjectPanel view={route.view} />}
+        </aside>
+
+        <Composer focusNow={route.panel === 'core' && !!route.compose} onComposing={setComposing} />
+      </div>
+      {palette && <Palette onClose={() => setPalette(false)} />}
+      {settings && <SettingsDialog onClose={() => setSettings(false)} onSearch={() => { setSettings(false); setPalette(true); }} />}
+    </WorkspaceContext.Provider>
+  );
+}
+
+// The prompt composer. The draft is kept while the user looks at anything else, and the prompt is
+// stored exactly as typed. The free pre-pass is the default; nothing here calls a model.
+function Composer({ focusNow, onComposing }: { focusNow: boolean; onComposing: (v: boolean) => void }) {
+  const { project, reload, selectMission } = useWorkspace();
+  const [prompt, setPrompt] = useState(() => sessionStorage.getItem('mc.draft') ?? '');
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { sessionStorage.setItem('mc.draft', prompt); }, [prompt]);
+  useEffect(() => { if (focusNow) box.current?.focus(); }, [focusNow]);
+
+  async function start(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const withPrepass = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') !== 'none';
+    // The title is only a label. The prompt itself is sent and stored exactly as typed.
+    const name = title.trim() || prompt.trim().split('\n')[0].slice(0, 80) || 'Untitled mission';
+    setBusy(true);
+    try {
+      const created = await api<Assignment>('POST', '/assignments', { projectId: project?.id ?? null, title: name, originalPrompt: prompt });
+      if (withPrepass) await api('POST', `/assignments/${created.id}/analyse`, { mode: 'prepass' });
+      setPrompt(''); setTitle(''); setError(null);
+      reload.missions();
+      selectMission(created.id);
+      go('mission', created.id);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="ws-dock" onSubmit={start} aria-label="New mission" onFocus={() => onComposing(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onComposing(false); }}>
+      <textarea ref={box} name="prompt" required aria-label="New prompt" aria-describedby="dock-hint" placeholder="Paste a prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      <div className="dock-actions">
+        <button className="btn primary" type="submit" name="next" value="prepass" disabled={busy}>Save and run pre-pass</button>
+        <Menu label="More">
+          <Field label="Mission title" hint="Optional. Left empty, the first line of the prompt is used."><input type="text" maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+          <button className="btn" type="submit" name="next" value="none" disabled={busy}>Save without analysis</button>
+        </Menu>
+      </div>
+      <p className="muted small dock-hint" id="dock-hint">Saved exactly as typed{project ? ` to ${project.name}` : ', with no project'}. The pre-pass is free and uses no model.</p>
+      <ErrorNote error={error} />
+    </form>
   );
 }
 
@@ -111,20 +234,20 @@ function useDialog(onClose: () => void) {
   return { ref, onClose, onClick: (e: React.MouseEvent) => { if (e.target === ref.current) onClose(); } };
 }
 
-// Search across everything that has an address: fields, agents, missions, projects, workspaces.
-function Palette({ projects, onClose }: { projects: Project[]; onClose: () => void }) {
+// Search across everything that has an address: fields, agents, missions and projects.
+function Palette({ onClose }: { onClose: () => void }) {
   const dialog = useDialog(onClose);
-  const { data: agents } = useData(() => get<Agent[]>('/agents'));
+  const { agents, projects } = useWorkspace();
   const { data: missions } = useData(() => get<Assignment[]>('/assignments'));
   const [query, setQuery] = useState('');
   const entries = useMemo(() => [
-    { kind: 'Action', label: 'New mission', run: () => go('mission/new') },
-    { kind: 'Action', label: 'Overview', run: () => go('') },
-    ...FIELDS.map((f) => ({ kind: 'Field', label: f.label, run: () => go(`field/${f.key}`) })),
-    ...(agents ?? []).map((a) => ({ kind: 'Agent', label: a.title, run: () => go(`agent/${a.id}`) })),
-    ...(missions ?? []).map((a) => ({ kind: 'Mission', label: a.title, run: () => { store('mc.assignment', a.id); go(`mission/${a.id}`); } })),
-    ...projects.map((p) => ({ kind: 'Project', label: p.name, run: () => { store('mc.project', p.id); go(''); } })),
-    ...MODULES.map((m) => ({ kind: 'Workspace', label: m.label, run: () => go(m.key) })),
+    { kind: 'Action', label: 'New mission', run: () => go('mission', 'new') },
+    { kind: 'Action', label: 'Core', run: () => go() },
+    { kind: 'Action', label: 'Project details', run: () => go('project') },
+    ...FIELDS.map((f) => ({ kind: 'Field', label: f.label, run: () => go('field', f.key) })),
+    ...agents.map((a) => ({ kind: 'Agent', label: a.title, run: () => go('agent', a.id) })),
+    ...(missions ?? []).map((a) => ({ kind: 'Mission', label: a.title, run: () => go('mission', a.id) })),
+    ...projects.map((p) => ({ kind: 'Project', label: p.name, run: () => { store('mc.project', p.id); go(); } })),
   ], [agents, missions, projects]);
   const shown = entries.filter((e) => `${e.kind} ${e.label}`.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 12);
   const pick = (run: () => void) => { run(); onClose(); };
@@ -132,7 +255,7 @@ function Palette({ projects, onClose }: { projects: Project[]; onClose: () => vo
   return (
     <dialog {...dialog} className="dialog palette" aria-label="Search">
       <form onSubmit={(e) => { e.preventDefault(); if (shown[0]) pick(shown[0].run); }}>
-        <input type="text" aria-label="Search fields, agents, missions, projects and workspaces" placeholder="Search…" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="text" aria-label="Search fields, agents, missions and projects" placeholder="Search…" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} />
       </form>
       <ul className="results" aria-label="Results">
         {shown.map((e) => <li key={`${e.kind}-${e.label}`}><button type="button" onClick={() => pick(e.run)}><small>{e.kind}</small> {e.label}</button></li>)}
@@ -143,7 +266,7 @@ function Palette({ projects, onClose }: { projects: Project[]; onClose: () => vo
   );
 }
 
-function SettingsDialog({ onClose }: { onClose: () => void }) {
+function SettingsDialog({ onClose, onSearch }: { onClose: () => void; onSearch: () => void }) {
   const dialog = useDialog(onClose);
   const { data: info, reload } = useData(() => get<SettingsInfo>('/settings'));
   const [calm, setCalm] = useState(() => localStorage.getItem('mc.motion') === 'off');
@@ -171,8 +294,13 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           <p className="muted small">API key: {info.llmConfigured ? 'configured in the server environment' : 'not configured. Only the pre-pass is available'}. Prices dated {info.pricesAsOf}.</p>
         </>
       )}
+      <Ledger />
       <ErrorNote error={error} />
-      <button className="btn" onClick={onClose}>Done</button>
+      <div className="row">
+        <button className="btn" onClick={onSearch}>Search…</button>
+        <a className="btn" href={href('field', 'memory', 'audit')} onClick={onClose}>Audit log</a>
+        <button className="btn primary" onClick={onClose}>Done</button>
+      </div>
     </dialog>
   );
 }

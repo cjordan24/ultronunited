@@ -2,10 +2,11 @@
 // stored record. Every figure shown is one Mission Control measured or one the session reported;
 // while a session runs the page re-reads its record once a second.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ANALYSIS_MODELS, SESSION_MODES, type Assignment, type LaunchPlan, type Run, type Session, type SessionEvent } from '../../shared/schemas.ts';
+import { ANALYSIS_MODELS, SESSION_MODES, type Assignment, type LaunchPlan, type Session, type SessionEvent } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
 import { ErrorNote, Field, useData, when } from '../ui.tsx';
-import { RunCard, RunStep } from './Runs.tsx';
+import { go } from '../route.ts';
+import { activityChanged } from '../workspace.tsx';
 
 const STATUS_BADGE: Record<Session['status'], string> = { Running: 'ok', Completed: 'ok', Failed: 'bad', Cancelled: 'planned', Blocked: 'bad' };
 const usd = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`;
@@ -36,7 +37,7 @@ export function SessionCard({ session: initial, onChanged, title }: { session: S
         const [s, more] = await Promise.all([get<Session>(`/sessions/${initial.id}`), get<SessionEvent[]>(`/sessions/${initial.id}/events?after=${last.current}`)]);
         if (stop) return;
         if (more.length) { last.current = more[more.length - 1].seq; setEvents((old) => [...old, ...more.filter((m) => !old.some((o) => o.seq === m.seq))]); }
-        setSession((old) => { if (old.status === 'Running' && s.status !== 'Running') onChanged?.(); return s; });
+        setSession((old) => { if (old.status === 'Running' && s.status !== 'Running') { onChanged?.(); activityChanged(); } return s; });
       } catch (e) { if (!stop) setError((e as Error).message); }
     };
     read();
@@ -70,7 +71,7 @@ export function SessionCard({ session: initial, onChanged, title }: { session: S
         </ul>
       )}
       {session.resultText && <details className="more"><summary>The session's closing report</summary><pre>{session.resultText}</pre></details>}
-      {running && session.role === 'single' && <div className="row"><button className="btn" onClick={() => api<Session>('POST', `/sessions/${session.id}/stop`, {}).then(setSession, (e: Error) => setError(e.message))}>Stop session</button></div>}
+      {running && <p className="muted small">Stop it with the Stop control in the bar at the top, from any view.</p>}
       <details className="more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>Events · {session.eventCount}</summary>
         <ol className="session-events" aria-label="Session events" aria-live={running ? 'polite' : undefined}>
@@ -83,36 +84,26 @@ export function SessionCard({ session: initial, onChanged, title }: { session: S
   );
 }
 
-export function SessionStep({ mission, refreshKey, onChanged }: { mission: Assignment; refreshKey: number; onChanged: () => void }) {
+// The launch form for one session. Nothing is launched until the form is submitted with its confirmation ticked.
+export function SessionLaunch({ mission, refreshKey, onChanged }: { mission: Assignment; refreshKey: number; onChanged: () => void }) {
   const { data: plan, error: planError, reload: reloadPlan } = useData(() => get<LaunchPlan>(`/assignments/${mission.id}/launch-plan`), [mission.id, mission.updatedAt, refreshKey]);
-  // Sessions that belong to a run are shown inside that run, not in this list.
-  const { data: sessions, reload: reloadSessions } = useData(() => get<Session[]>(`/assignments/${mission.id}/sessions`).then((all) => all.filter((s) => s.role === 'single')), [mission.id, mission.updatedAt]);
-  const { data: runs, reload: reloadRuns } = useData(() => get<Run[]>(`/assignments/${mission.id}/runs`), [mission.id, mission.updatedAt]);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<'single' | 'run'>('single');
-  const refresh = () => { reloadPlan(); reloadSessions(); reloadRuns(); onChanged(); };
 
   function launch(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    api('POST', `/assignments/${mission.id}/sessions`, {
+    api<Session>('POST', `/assignments/${mission.id}/sessions`, {
       model: data.get('model'), permissionMode: data.get('permissionMode'), budgetUsd: Number(data.get('budgetUsd')), maxMinutes: Number(data.get('maxMinutes')), acknowledged: data.get('acknowledged') === 'on',
-    }).then(() => { setError(null); refresh(); }, (err: Error) => setError(err.message));
+    }).then((session) => { setError(null); reloadPlan(); onChanged(); activityChanged(); go('field', 'verify', 'session', session.id); }, (err: Error) => setError(err.message));
   }
 
   return (
-    <section className="panel" aria-label="Session">
-      <h2 className="step">Run</h2>
-      <fieldset className="run-mode">
-        <legend>How to run this mission</legend>
-        <label className="check"><input type="radio" name="run-mode" checked={mode === 'single'} onChange={() => setMode('single')} /> One session</label>
-        <label className="check"><input type="radio" name="run-mode" checked={mode === 'run'} onChange={() => setMode('run')} /> Orchestrated run</label>
-      </fieldset>
-      {mode === 'run' && <RunStep mission={mission} onChanged={refresh} />}
-      {mode === 'single' && <p className="muted">Launching starts one Claude Code session in the project's folder, under this mission's hooks, on your Claude Code account. Nothing is launched until you press the button.</p>}
+    <section aria-label="Session">
+      <h2 className="step">Launch</h2>
+      <p className="muted small">One Claude Code session in the project's folder, under this mission's hooks, on your Claude Code account. Nothing is launched until you press the button.</p>
       <ErrorNote error={planError} />
-      {mode === 'single' && plan && plan.problems.length > 0 && <ul className="tight" aria-label="Before you can launch">{plan.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-      {mode === 'single' && plan && plan.problems.length === 0 && (
+      {plan && plan.problems.length > 0 && <ul className="tight" aria-label="Before you can launch">{plan.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+      {plan && plan.problems.length === 0 && (
         <form onSubmit={launch} aria-label="Launch a session">
           <div className="row">
             <Field label="Model"><select name="model" defaultValue={plan.defaults.model}>{ANALYSIS_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></Field>
@@ -142,10 +133,6 @@ export function SessionStep({ mission, refreshKey, onChanged }: { mission: Assig
         </form>
       )}
       <ErrorNote error={error} />
-      {sessions && sessions.length > 0 && <h3>Sessions · {sessions.length}</h3>}
-      {sessions?.map((s) => <SessionCard key={s.id} session={s} onChanged={refresh} />)}
-      {runs && runs.length > 0 && <h3>Orchestrated runs · {runs.length}</h3>}
-      {runs?.map((r) => <RunCard key={r.id} run={r} onChanged={refresh} />)}
     </section>
   );
 }

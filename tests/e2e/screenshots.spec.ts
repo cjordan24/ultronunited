@@ -1,29 +1,34 @@
-// Phase 2.1 evidence: viewport-sized captures of every view from the running application, using the
-// data the flow and orb specs created. Runs once per project: desktop, mobile (portrait), landscape,
-// and desktop with reduced motion. Long forms are also captured full-page on desktop.
+// Phase 6.1 evidence: viewport-sized captures of the single workspace in each state, from the
+// running application, using the project and missions the workspace spec (phase6_1.spec.ts) created.
+// Runs once per project: desktop, mobile (portrait), landscape, and desktop with reduced motion.
+// These are viewport captures on purpose: the document no longer scrolls, so there is no longer page.
+// Earlier sets (phase1 … phase6) are left as they are.
 import { expect, test } from '@playwright/test';
 
-const OUT = process.env.SHOT_DIR ?? 'evidence/screenshots/phase2.1'; // set SHOT_DIR to keep an earlier set intact
-const MISSION = 'Add a dark mode toggle to the settings page in src/App.tsx.';
+const OUT = process.env.SHOT_DIR ?? 'evidence/screenshots/phase6_1';
+const READY = 'Ready mission';
+const REVIEW = /^Rework the reports page/;
+const SOME = ['desktop', 'mobile'];
 
-const VIEWS: { name: string; path: string; ready: string | RegExp; only?: string[]; full?: boolean; mission?: boolean }[] = [
-  { name: 'overview', path: '', ready: 'Mission Control', mission: true },
-  { name: 'field-plan', path: 'field/plan', ready: 'Plan', only: ['desktop', 'mobile'] },
-  { name: 'field-build', path: 'field/build', ready: 'Design & Build', mission: true },
-  { name: 'field-verify', path: 'field/verify', ready: 'Verify', only: ['desktop', 'mobile'] },
-  { name: 'field-release', path: 'field/release', ready: 'Release', only: ['desktop', 'mobile'] },
-  { name: 'field-memory', path: 'field/memory', ready: 'Memory', only: ['desktop', 'mobile'] },
-  { name: 'field-govern', path: 'field/govern', ready: 'Govern', only: ['desktop', 'mobile'] },
-  { name: 'agent-shared', path: 'agent/visual-documentation', ready: 'Visual Documentation Agent', mission: true },
-  { name: 'core-decisions', path: 'agent/project-manager', ready: 'Project Manager', only: ['desktop', 'mobile'], mission: true },
-  { name: 'mission-new', path: 'mission/new', ready: 'What should be done?', only: ['desktop', 'mobile'] },
-  { name: 'mission-review', path: 'mission/:id', ready: MISSION, full: true },
-  { name: 'agent-hq', path: 'agent-hq', ready: 'Agent HQ', only: ['desktop', 'mobile'], full: true },
-  { name: 'prompt-lab', path: 'prompt-lab', ready: 'Prompt Lab', only: ['desktop', 'mobile'] },
-  { name: 'projects', path: 'projects', ready: 'Projects', only: ['desktop', 'mobile'] },
-  { name: 'mission-monitor', path: 'mission-monitor', ready: 'Mission Monitor', only: ['desktop', 'mobile'], full: true },
-  { name: 'history', path: 'history', ready: 'History', only: ['desktop', 'mobile'], full: true },
-  { name: 'policies', path: 'policies', ready: 'Rules & Policies', only: ['desktop', 'mobile'] },
+const VIEWS: { name: string; path: string; ready: string; mission: 'ready' | 'review' | 'none'; only?: string[] }[] = [
+  { name: 'core-composer', path: '', ready: 'Core', mission: 'ready' },
+  { name: 'core-no-mission', path: '', ready: 'Core', mission: 'none', only: SOME },
+  { name: 'prompt-step', path: 'mission/:id/prompt', ready: 'Mission inspector', mission: 'ready', only: SOME },
+  { name: 'model-analysis-consent', path: 'mission/:id/analyse', ready: 'Mission inspector', mission: 'ready', only: ['desktop'] },
+  { name: 'review', path: 'mission/:id/review', ready: 'Mission inspector', mission: 'review' },
+  { name: 'team', path: 'mission/:id/team', ready: 'Mission inspector', mission: 'ready' },
+  { name: 'export-ready', path: 'mission/:id/export', ready: 'Mission inspector', mission: 'ready' },
+  { name: 'pending-scope-approval', path: 'mission/:id/review', ready: 'Mission inspector', mission: 'review', only: SOME },
+  { name: 'focused-shared-agent', path: 'agent/visual-documentation', ready: 'Visual Documentation Agent inspector', mission: 'ready' },
+  { name: 'field-build', path: 'field/build', ready: 'Design & Build field', mission: 'ready', only: SOME },
+  { name: 'field-verify', path: 'field/verify', ready: 'Verify field', mission: 'ready', only: SOME },
+  { name: 'field-release', path: 'field/release', ready: 'Release field', mission: 'ready', only: SOME },
+  { name: 'memory', path: 'field/memory', ready: 'Memory field', mission: 'ready', only: SOME },
+  { name: 'govern', path: 'field/govern', ready: 'Govern field', mission: 'ready', only: SOME },
+  { name: 'rules', path: 'field/govern/rules/global', ready: 'Govern field', mission: 'ready', only: SOME },
+  { name: 'project-selector', path: 'project', ready: 'Project inspector', mission: 'ready', only: SOME },
+  { name: 'run-chooser', path: 'mission/:id/run', ready: 'Mission inspector', mission: 'ready', only: SOME },
+  { name: 'run-plan', path: 'mission/:id/run/orchestrated', ready: 'Mission inspector', mission: 'ready', only: SOME },
 ];
 
 for (const v of VIEWS) {
@@ -31,55 +36,21 @@ for (const v of VIEWS) {
     const project = testInfo.project.name;
     test.skip(!!v.only && !v.only.includes(project), 'Layout does not differ at this size.');
     const missions = await (await page.request.get('/api/assignments')).json();
-    const mission = missions.find((a: any) => a.title === MISSION);
+    const ready = missions.find((a: any) => a.title === READY);
+    const mission = v.mission === 'review' ? missions.find((a: any) => REVIEW.test(a.title)) : ready;
+    expect(mission, 'the workspace spec ran first and left its missions').toBeTruthy();
     // The selected project and mission are ordinary saved choices; set them as a user would have.
     await page.addInitScript(([projectId, missionId]) => { localStorage.setItem('mc.project', projectId); if (missionId) localStorage.setItem('mc.assignment', missionId); else localStorage.removeItem('mc.assignment'); },
-      [mission.projectId, v.mission || v.path.includes(':id') ? mission.id : '']);
+      [mission.projectId, v.mission === 'none' ? '' : mission.id]);
     await page.goto(`/#/${v.path.replace(':id', mission.id)}`);
-    await expect(page.getByRole('heading', { level: 1, name: v.ready })).toBeVisible();
+    await expect(page.getByRole('region', { name: v.ready, exact: true })).toBeVisible();
+    await expect(page.locator('.orb-canvas')).toHaveCount(1);
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(900); // let the view settle on its focus before the still is taken
+    await page.waitForTimeout(900); // let the orb settle on its focus before the still is taken
 
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
-
+    const over = await page.evaluate(() => [document.documentElement.scrollWidth - window.innerWidth, document.documentElement.scrollHeight - window.innerHeight]);
+    expect(over[0], 'document wider than the viewport by').toBeLessThanOrEqual(1);
+    expect(over[1], 'document taller than the viewport by').toBeLessThanOrEqual(1);
     await page.screenshot({ path: `${OUT}/${project}-${v.name}.png` });
-    if (v.full && project === 'desktop') await page.screenshot({ path: `${OUT}/${project}-${v.name}-full.png`, fullPage: true });
   });
 }
-
-test('mission-team', async ({ page }, testInfo) => {
-  test.skip(!['desktop', 'mobile'].includes(testInfo.project.name), 'Layout does not differ at this size.');
-  const mission = (await (await page.request.get('/api/assignments')).json()).find((a: any) => a.title === MISSION);
-  await page.goto(`/#/mission/${mission.id}`);
-  const team = page.getByRole('region', { name: 'Team' });
-  await expect(team.getByTestId('mission-team')).toBeVisible();
-  await team.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(900);
-  await page.screenshot({ path: `${OUT}/${testInfo.project.name}-mission-team.png` });
-});
-
-test('pending-scope-decision', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'Captured once.');
-  const mission = (await (await page.request.get('/api/assignments')).json()).find((a: any) => a.title === 'Release export');
-  // A real open request, raised through the same endpoint the app uses.
-  await page.request.post(`/api/assignments/${mission.id}/scope-requests`, { data: { description: 'Add a print stylesheet', reason: 'Asked for by support' } });
-  await page.goto(`/#/mission/${mission.id}`);
-  const scope = page.getByRole('region', { name: 'Scope decisions' });
-  await expect(scope).toContainText('Awaiting decision');
-  await scope.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${OUT}/desktop-pending-scope-decision.png` });
-});
-
-test('mission-enforcement', async ({ page }, testInfo) => {
-  test.skip(!['desktop', 'mobile'].includes(testInfo.project.name), 'Layout does not differ at this size.');
-  // The mission the orb spec enforced in its throwaway repository; its hook records are still stored.
-  const mission = (await (await page.request.get('/api/assignments')).json()).find((a: any) => a.title === 'Enforced mission');
-  await page.goto(`/#/mission/${mission.id}`);
-  const panel = page.getByRole('region', { name: 'Enforcement' });
-  await expect(panel.getByRole('list', { name: 'Recorded test runs' })).toBeVisible();
-  await panel.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(600);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  await page.screenshot({ path: `${OUT}/${testInfo.project.name}-mission-enforcement.png` });
-});

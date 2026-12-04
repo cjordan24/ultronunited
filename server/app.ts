@@ -23,7 +23,7 @@ import * as shots from './screenshots.ts';
 import * as runs from './runs.ts';
 import * as sessions from './sessions.ts';
 import { getInstallRow, install, planInstall, refresh, uninstall } from './install.ts';
-import { assignmentMarkdown, handoffMarkdown } from './render.ts';
+import { assignmentMarkdown, claudeCodePrompt, handoffMarkdown } from './render.ts';
 import * as store from './store.ts';
 
 interface Ctx {
@@ -63,7 +63,7 @@ const ownInstall = (db: DB, id: string) => {
 
 const routes: Route[] = [
   ['GET', /^\/api\/meta$/, () => ({
-    version: '0.6.0', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
+    version: '0.6.1', currentPhase: CURRENT_PHASE, modules: MODULES, features: FEATURES, roadmap: ROADMAP,
     executionStates: EXECUTION_STATES, resourceProfiles: RESOURCE_PROFILE_DEFS,
   })],
 
@@ -128,6 +128,12 @@ const routes: Route[] = [
   ['GET', new RegExp(`^/api/assignments/${ID}$`), ({ db, params }) => store.getAssignment(db, params[0])],
   ['PATCH', new RegExp(`^/api/assignments/${ID}$`), ({ db, params, body }) => store.updateAssignment(db, params[0], AssignmentPatch.parse(body))],
   ['DELETE', new RegExp(`^/api/assignments/${ID}$`), ({ db, params }) => { notRunning(db, { assignmentId: params[0] }, 'deleting the mission'); noWorktrees(db, { assignmentId: params[0] }, 'deleting the mission'); return store.deleteAssignment(db, params[0]); }],
+  ['GET', new RegExp(`^/api/assignments/${ID}/claude-prompt\\.md$`), ({ db, params }) => {
+    const { assignment, team } = teamFor(db, params[0]);
+    const project = assignment.projectId ? store.getProject(db, assignment.projectId) : null;
+    return file(`claude-code-prompt-${slug(assignment.title)}.md`, 'text/markdown',
+      claudeCodePrompt(assignment, project, store.activePolicies(db, assignment.projectId), store.listScopeRequests(db, assignment.id), team, deploymentInstructions(team, assignment.title)));
+  }],
   ['GET', new RegExp(`^/api/assignments/${ID}/export\\.(md|json)$`), ({ db, params }) => {
     const a = store.getAssignment(db, params[0]);
     const project = a.projectId ? store.getProject(db, a.projectId) : null;

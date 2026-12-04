@@ -1,0 +1,118 @@
+{
+  "measuredAt": "2026-12-03T23:24:01.342Z",
+  "commit": "0010bc0",
+  "viewport": "1440x900 CSS px",
+  "flow": {
+    "clicksToPrepass": 2,
+    "recommendationsToDecide": 3,
+    "totalClicksToTwoDownloadedFiles": 8,
+    "steps": [
+      "New mission (page change)",
+      "Save and run pre-pass (page change)",
+      "Add a task (Enter)",
+      "Accept recommendation",
+      "Accept recommendation",
+      "Accept recommendation",
+      "Download: Deployment instructions",
+      "Download: Mission as Markdown"
+    ],
+    "note": "No copy action exists at baseline: the Claude Code prompt is two downloaded files (mission Markdown and deployment instructions) the user combines by hand. Page changes: overview, new-mission page, mission page.",
+    "downloads": [
+      "deployment-add-a-dark-mode-toggle-to-src-app-ts-and-test-it.md",
+      "assignment-add-a-dark-mode-toggle-to-src-app-ts-and-test-it.md"
+    ]
+  },
+  "documents": {
+    "desktop /#/": {
+      "scrollHeight": 1066,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/mission/c9c0bf83-e126-4d21-a94e-7932f26fd738": {
+      "scrollHeight": 1849,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/projects": {
+      "scrollHeight": 1663,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/prompt-lab": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/agent-hq": {
+      "scrollHeight": 1618,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/mission-monitor": {
+      "scrollHeight": 1200,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/history": {
+      "scrollHeight": 1719,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/policies": {
+      "scrollHeight": 2043,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/field/build": {
+      "scrollHeight": 900,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "desktop /#/agent/scope-controller": {
+      "scrollHeight": 939,
+      "scrollWidth": 1440,
+      "innerHeight": 900,
+      "innerWidth": 1440
+    },
+    "mobile 412x915 /#/": {
+      "scrollHeight": 1218,
+      "scrollWidth": 412,
+      "innerHeight": 915,
+      "innerWidth": 412
+    },
+    "mobile 412x915 /#/mission/c9c0bf83-e126-4d21-a94e-7932f26fd738": {
+      "scrollHeight": 2967,
+      "scrollWidth": 412,
+      "innerHeight": 915,
+      "innerWidth": 412
+    },
+    "mobile 412x915 /#/field/build": {
+      "scrollHeight": 1220,
+      "scrollWidth": 412,
+      "innerHeight": 915,
+      "innerWidth": 412
+    },
+    "landscape 844x390 /#/": {
+      "scrollHeight": 1169,
+      "scrollWidth": 844,
+      "innerHeight": 390,
+      "innerWidth": 844
+    },
+    "landscape 844x390 /#/mission/c9c0bf83-e126-4d21-a94e-7932f26fd738": {
+      "scrollHeight": 2019,
+      "scrollWidth": 844,
+      "innerHeight": 390,
+      "innerWidth": 844
+    }
+  },
+  "primaryDestinations": 7
+}

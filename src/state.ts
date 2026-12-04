@@ -21,4 +21,3 @@ export function store(key: string, value: string) {
 
 export const useProjectId = () => useStored('mc.project');
 export const useMissionId = () => useStored('mc.assignment');
-export const go = (path: string) => { window.location.hash = `#/${path}`; };

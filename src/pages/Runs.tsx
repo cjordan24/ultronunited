@@ -4,7 +4,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ANALYSIS_MODELS, type Assignment, type Run, type RunPlan, type RunUnit, type UnitResult } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
-import { ErrorNote, Field, useData, when } from '../ui.tsx';
+import { go } from '../route.ts';
+import { ErrorNote, Field, Pager, useData, usePage, when } from '../ui.tsx';
+import { activityChanged } from '../workspace.tsx';
 import { SessionCard } from './Sessions.tsx';
 
 const BADGE: Record<string, string> = { Pending: 'planned', Running: 'ok', Verifying: 'ok', Completed: 'ok', Failed: 'bad', Cancelled: 'planned', Blocked: 'bad' };
@@ -98,8 +100,10 @@ function UnitCard({ unit, onChanged }: { unit: RunUnit; onChanged: () => void })
 export function RunCard({ run: initial, title, onChanged }: { run: Run; title?: string; onChanged?: () => void }) {
   const [run, setRun] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const running = run.status === 'Running';
-  const read = () => get<Run>(`/runs/${initial.id}`).then((r) => { setRun((old) => { if (old.status === 'Running' && r.status !== 'Running') onChanged?.(); return r; }); }, (e: Error) => setError(e.message));
+  const unit = run.units.find((u) => u.id === picked) ?? run.units[0];
+  const read = () => get<Run>(`/runs/${initial.id}`).then((r) => { setRun((old) => { if (old.status === 'Running' && r.status !== 'Running') { onChanged?.(); activityChanged(); } return r; }); }, (e: Error) => setError(e.message));
   useEffect(() => { setRun(initial); }, [initial]);
   useEffect(() => {
     if (!running) return;
@@ -123,9 +127,13 @@ export function RunCard({ run: initial, title, onChanged }: { run: Run; title?: 
         <div><dt>Review</dt><dd>{run.verify ? 'Each finished unit, read-only' : 'None: no Regression Controller on the team'}</dd></div>
       </dl>
       <p className="muted small">Cost is the sum of what Claude Code reported for each session of the run; nothing is estimated, and a session that was stopped reports none. Nothing here has been merged into your branch.</p>
-      {running && <div className="row"><button className="btn" onClick={() => api<Run>('POST', `/runs/${run.id}/stop`, {}).then(setRun, (e: Error) => setError(e.message))}>Stop run</button></div>}
+      {running && <p className="muted small">Stop every unit with the Stop control in the bar at the top, from any view.</p>}
       <ErrorNote error={error} />
-      {run.units.map((u) => <UnitCard key={u.id} unit={u} onChanged={read} />)}
+      {/* One unit's evidence at a time. */}
+      <ul className="chips" aria-label="Units">
+        {run.units.map((u) => <li key={u.id}><button type="button" aria-pressed={u.id === unit?.id} onClick={() => setPicked(u.id)}>{u.role} <span className={`badge ${BADGE[u.status]}`}>{u.status}</span></button></li>)}
+      </ul>
+      {unit && <UnitCard key={unit.id} unit={unit} onChanged={read} />}
     </article>
   );
 }
@@ -134,27 +142,29 @@ export function RunStep({ mission, onChanged }: { mission: Assignment; onChanged
   const { data: plan, error: planError, reload: reloadPlan } = useData(() => get<RunPlan>(`/assignments/${mission.id}/run-plan`), [mission.id, mission.updatedAt]);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const pager = usePage(plan?.units ?? [], 1);
   const kept = plan?.units.filter((u) => !excluded.includes(u.agentId)) ?? [];
 
   function start(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    api('POST', `/assignments/${mission.id}/runs`, {
+    api<Run>('POST', `/assignments/${mission.id}/runs`, {
       model: data.get('model'), budgetUsd: Number(data.get('budgetUsd')), maxMinutes: Number(data.get('maxMinutes')), exclude: excluded, acknowledged: data.get('acknowledged') === 'on',
-    }).then(() => { setError(null); reloadPlan(); onChanged(); }, (err: Error) => setError(err.message));
+    }).then((run) => { setError(null); reloadPlan(); onChanged(); activityChanged(); go('field', 'verify', 'run', run.id); }, (err: Error) => setError(err.message));
   }
 
   return (
     <>
-      <p className="muted">An orchestrated run gives each implementing agent on the team its own Claude Code session, in its own copy of the repository (a Git worktree on a new branch), under hooks that allow only that agent's files. Your working folder and current branch are not touched. Nothing is merged for you.</p>
+      <p className="muted small">Each implementing agent gets its own Claude Code session in its own Git worktree and branch, under hooks that allow only its files. Your working folder and current branch are not touched. Nothing is merged for you.</p>
       <ErrorNote error={planError} />
       {plan && plan.problems.length > 0 && <ul className="tight" aria-label="Before you can start a run">{plan.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       {plan && plan.units.length > 0 && (
         <form onSubmit={start} aria-label="Start an orchestrated run">
-          <h3>The plan · {plural(plan.units.length, 'unit')}</h3>
-          <p className="muted small">One unit per implementing agent, with the tasks and files the team factory gave it. The division follows fixed rules; no model decides it. Untick a unit to leave it out.</p>
+          <h3>The plan · {plural(kept.length, 'unit')} of {plan.units.length} selected</h3>
+          <p className="muted small">One unit per implementing agent, by fixed rules; no model decides it. Untick a unit to leave it out.</p>
+          <Pager {...pager} label="unit" />
           <ul className="run-plan" aria-label="Planned units">
-            {plan.units.map((u) => (
+            {pager.shown.map((u) => (
               <li key={u.agentId}>
                 <label className="check"><input type="checkbox" checked={!excluded.includes(u.agentId)} onChange={(e) => setExcluded((old) => (e.target.checked ? old.filter((x) => x !== u.agentId) : [...old, u.agentId]))} /> <strong>{u.role}</strong> <span className="mono small">{u.agentId}</span></label>
                 <ul className="tight small">

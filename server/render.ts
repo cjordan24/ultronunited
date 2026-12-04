@@ -1,6 +1,6 @@
 // Markdown exports. Pure functions of recorded data: nothing here infers or invents content.
 import { RESOURCE_PROFILE_DEFS } from '../shared/features.ts';
-import { ASSIGNMENT_SECTIONS, HANDOFF_TEMPLATES, type Assignment, type Handoff, type Policy, type Project, type ScopeRequest } from '../shared/schemas.ts';
+import { ASSIGNMENT_SECTIONS, HANDOFF_TEMPLATES, type Assignment, type Handoff, type Policy, type Project, type ScopeRequest, type Team } from '../shared/schemas.ts';
 
 // A fence longer than any backtick run inside the text, so the prompt can never break out of its block.
 function fenced(text: string): string {
@@ -61,6 +61,34 @@ export function assignmentMarkdown(a: Assignment, project: Project | null, polic
     '_Exported by CodeStar Mission Control. This document defines work; it does not show that any work, agent, or test has been run._',
   );
   return out.join('\n\n') + '\n';
+}
+
+// One prompt for a Claude Code session the user starts themselves. It is the mission Markdown and the
+// deployment instructions, limited to what the user stated or accepted, with whatever is still
+// undecided named at the end. Composing it reads records only: nothing is installed or launched.
+export function claudeCodePrompt(a: Assignment, project: Project | null, policies: Policy[], scopeRequests: ScopeRequest[], team: Team, deployment: string): string {
+  const sections = Object.fromEntries(Object.entries(a.structure.sections).map(([key, items]) => [key, (items ?? []).filter((i) => i.source === 'user')]));
+  const approved: Assignment = { ...a, structure: { ...a.structure, sections, suggestions: [] } };
+  const pending = Object.values(a.structure.sections).flat().filter((i) => i!.source === 'mission-control').length;
+  const open = scopeRequests.filter((r) => r.status === 'open');
+  const unresolved = [
+    ...(pending ? [`${pending} recommendation${pending === 1 ? '' : 's'} from Mission Control had been neither accepted nor declined. ${pending === 1 ? 'It is' : 'They are'} not in this prompt and not part of the assignment.`] : []),
+    ...open.map((r) => `Scope-change request awaiting the user's decision, not part of the assignment: ${r.description}`),
+    ...team.uncovered.map((t) => `Accepted task with no agent assigned: ${t}`),
+  ];
+  const parts = [assignmentMarkdown(approved, project, policies, scopeRequests.filter((r) => r.status !== 'open')).trimEnd()];
+  if (team.permanent.length + team.specialists.length > 0) parts.push(deployment.trimEnd());
+  if (unresolved.length) parts.push(`## Unresolved when this prompt was copied\n${unresolved.map((u) => `- ${u}`).join('\n')}\n\nDo not do any of this work. Ask the user first.`);
+  parts.push([
+    '## How to work on this assignment',
+    '- Carry out the assignment above and nothing else. Change only the files it lists as relevant.',
+    ...(team.permanent.length + team.specialists.length > 0 ? ['- Use exactly the team in the Subagent Deployment Instructions and create no other subagent.'] : []),
+    ...(team.permanent.length ? [`- Agent files are supplied separately. The permanent agents (${team.permanent.map((p) => `\`${p.agentId}\``).join(', ')}) are named here by identifier only; each needs its definition at \`.claude/agents/<identifier>.md\`. If one is missing, say so and do that part in the main session.`] : []),
+    '- Stop and ask before anything listed under the approval conditions, and before any work outside the assignment.',
+    '- Finish with a short report: what you changed, each test command you ran with its exit status, and anything left undone.',
+    '- Mission Control did not start this session and installed nothing for it. Unless the user installed enforcement separately, no hook is checking these limits.',
+  ].join('\n'));
+  return parts.join('\n\n') + '\n';
 }
 
 export function handoffMarkdown(h: Handoff, project: Project, assignment: Assignment | null): string {

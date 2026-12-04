@@ -4,7 +4,7 @@
 import { useState, type FormEvent } from 'react';
 import type { ChangedFile, Comparison, GitHistory as History } from '../../shared/schemas.ts';
 import { api, get } from '../api.ts';
-import { ErrorNote, Field, useData, when } from '../ui.tsx';
+import { ErrorNote, Field, Pager, useData, usePage, when } from '../ui.tsx';
 
 const STATUS_LABEL: Record<ChangedFile['status'], string> = {
   added: 'Added', modified: 'Modified', deleted: 'Deleted', renamed: 'Renamed', copied: 'Copied', 'type-changed': 'Type changed', other: 'Changed',
@@ -24,9 +24,9 @@ export function GitHistory({ projectId }: { projectId: string }) {
   const { data: history, error, setData } = useData(() => get<History>(`/projects/${projectId}/history`), [projectId]);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [shown, setShown] = useState(30);
   const [diff, setDiff] = useState<{ hash: string; text: string; truncated: boolean } | null>(null);
 
+  const pager = usePage(history?.commits ?? [], 4);
   const read = () => {
     setBusy(true);
     api<History>('POST', `/projects/${projectId}/history/read`).then((h) => { setData(h); setActionError(null); }, (e: Error) => setActionError(e.message)).finally(() => setBusy(false));
@@ -34,14 +34,11 @@ export function GitHistory({ projectId }: { projectId: string }) {
   const openDiff = (hash: string) => get<{ hash: string; text: string; truncated: boolean }>(`/projects/${projectId}/commits/${hash}/diff`).then((d) => { setDiff(d); setActionError(null); }, (e: Error) => setActionError(e.message));
 
   return (
-    <section className="panel" aria-label="Git history">
+    <section aria-label="Git history">
       <div className="row">
-        <h2 className="grow">Git history</h2>
         <button className="btn" onClick={read} disabled={busy}>{busy ? 'Reading…' : history?.readAt ? 'Read again' : 'Read Git history'}</button>
       </div>
-      <p className="muted">
-        Read with Git commands that only read. Mission Control keeps each commit's identifier, date, author name, subject and changed-file list, for the latest {history?.limit ?? 500} commits. A diff is read when you open it and is not kept.
-      </p>
+      <p className="muted small">Read with Git commands that only read. Kept: identifier, date, author name, subject and changed files, for the latest {history?.limit ?? 500} commits. A diff is read when you open it and is not kept.</p>
       <ErrorNote error={error ?? actionError} />
       {history && !history.readAt && <p className="muted">History has not been read for this project yet.</p>}
       {history?.readAt && (
@@ -49,7 +46,7 @@ export function GitHistory({ projectId }: { projectId: string }) {
           <p className="muted small">{history.commits.length} commit{history.commits.length === 1 ? '' : 's'} · {history.tags.length} tag{history.tags.length === 1 ? '' : 's'} · read {when(history.readAt)}</p>
           {history.commits.length === 0 && <p className="muted">This repository has no commits.</p>}
           <ul className="timeline" aria-label="Commits">
-            {history.commits.slice(0, shown).map((c) => (
+            {pager.shown.map((c) => (
               <li key={c.hash}>
                 <strong>{c.subject || '(no subject)'}</strong>
                 <div className="muted small">
@@ -65,7 +62,7 @@ export function GitHistory({ projectId }: { projectId: string }) {
               </li>
             ))}
           </ul>
-          {history.commits.length > shown && <button className="btn" style={{ marginTop: '0.8rem' }} onClick={() => setShown(shown + 100)}>Show more ({history.commits.length - shown} not shown)</button>}
+          <Pager {...pager} label="commit page" total={pager.total} />
           {diff && (
             <section aria-label="Commit diff" style={{ marginTop: '1rem' }}>
               <div className="row"><h3 className="grow">Diff of <span className="mono">{short(diff.hash)}</span></h3><button className="btn small" onClick={() => setDiff(null)}>Close</button></div>

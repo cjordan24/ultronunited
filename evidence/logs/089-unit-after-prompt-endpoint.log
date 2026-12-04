@@ -1,0 +1,36 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/ultron united/ultronunited
+
+ ❯ tests/unit/phase5.test.ts (16 tests | 1 failed) 6374ms
+   ❯ the stopped program (1)
+     × is no longer running after a stop 259ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/phase5.test.ts > the stopped program > is no longer running after a stop
+AssertionError: expected [ 72053 ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   72053,
++ ]
+
+ ❯ tests/unit/phase5.test.ts:362:32
+    360|     await ended(s.id);
+    361|     await new Promise((r) => setTimeout(r, 100));
+    362|     expect(pids.filter(alive)).toEqual([]);
+       |                                ^
+    363|   });
+    364| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 6 passed (7)
+      Tests  1 failed | 105 passed (106)
+   Start at  18:42:01
+   Duration  17.03s (tests 86%, import 12%, transform 2%)
+

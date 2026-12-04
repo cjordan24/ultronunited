@@ -1,6 +1,6 @@
 # CodeStar Mission Control
 
-Local-first supervisor for Claude Code projects. At **Phase 6** of 6: orchestrated runs. Mission Control launches a headless Claude Code session for a mission under that mission's installed hooks, reads its event stream, records measured usage and stops it at its limits (`HANDOFF_PHASE5.md`). It can also divide a mission among its implementing agents and run each as a session in its own Git worktree and branch, under hooks narrowed to that agent's files (`HANDOFF_PHASE6.md`). All six phases are built; anything further needs a new brief and approval.
+Local-first supervisor for Claude Code projects. At **Phase 6.1**: the six phases, presented as one workspace (`HANDOFF_PHASE6_1.md`). Mission Control launches a headless Claude Code session for a mission under that mission's installed hooks, reads its event stream, records measured usage and stops it at its limits (`HANDOFF_PHASE5.md`). It can also divide a mission among its implementing agents and run each as a session in its own Git worktree and branch, under hooks narrowed to that agent's files (`HANDOFF_PHASE6.md`). All six phases are built; anything further needs a new brief and approval.
 
 ## Rules for working in this repository
 - Stay inside what the six phases cover. A new capability needs a brief and explicit approval.
@@ -26,14 +26,17 @@ Local-first supervisor for Claude Code projects. At **Phase 6** of 6: orchestrat
 - Hooks fail closed: if the server cannot be reached, the installed script blocks the action. `server/policy.ts` is pure and deterministic; hook payloads are untrusted and file contents or command output from them are never stored.
 - Tests must never install enforcement into this repository (the browser tests register it as the "Mission Control" project). Use a throwaway repository.
 - The orb is presentation only. `src/orb/topology.ts` derives positions and links from the agent definitions (deterministic, no model call); links are labelled inferred or named, never shown as communication. The canvas shows no execution state: no pulses, progress, or status that is not a stored record.
-- Every orb control is a real button or link above the canvas, so the app works with motion off and with no canvas. Keep the six workspace routes and their accessible names working; the acceptance tests use them.
+- Every orb control is a real button above the canvas, so the app works with motion off and with no canvas. On a stage too small for 44px targets the orb becomes a backdrop and the inspector's labelled "Go to" control carries the same destinations.
+- One workspace (Phase 6.1, `HANDOFF_PHASE6_1.md`). `src/App.tsx` mounts the orb once, with one header, one prompt composer and one inspector (`Frame` in `src/workspace.tsx`). Do not add a page, a second orb, a navigation bar or a nested drawer: a new view is a state of the inspector with an address in `src/route.ts`. The document must not scroll at any tested viewport; only an inspector's own body may, for a reader, an editor or a consent text. The old addresses (`#/projects`, `#/prompt-lab`, `#/agent-hq`, `#/mission-monitor`, `#/history`, `#/policies`) must keep resolving to the matching inspector.
+- The header's Stop control is the only Stop, and it must stay visible from every view while a run or session record says Running. The orb marks an agent as on the team or running only from stored records (`marks` in `src/App.tsx`).
+- Copying or exporting starts nothing. `GET /api/assignments/:id/claude-prompt.md` (`claudeCodePrompt` in `server/render.ts`) only composes the existing mission Markdown and deployment instructions, limited to items the user stated or accepted, and names what is undecided. Do not give it a side effect or let it include unaccepted work.
 - Run only the tests a change can affect. Never weaken a test to make it pass.
 
 ## Layout
 - `shared/` schemas (Zod) and the feature ledger, used by server and UI
 - `server/` node:http API, SQLite (`db.ts`, `store.ts`), repo scanner, agent library, Markdown exporters, pre-pass (`prepass.ts`), model access (`llm.ts`, `analysis.ts`), agent factory (`factory.ts`), policy engine (`policy.ts`), reversible installer (`install.ts`), hook endpoints and test-run records (`hooks.ts`), Git history and records (`history.ts`), feature inventory (`inventory.ts`), screenshot store (`screenshots.ts`), session supervisor (`sessions.ts`), worktree manager (`worktrees.ts`), orchestrator (`runs.ts`)
-- `src/` React UI: `src/orb/` (relationship layer, canvas, branching view), orb views in `src/pages/Home.tsx` and `Mission.tsx`, one workspace per file under `src/pages/`
-- `tests/unit` API tests (Vitest) · `tests/e2e` acceptance flow and screenshots (Playwright)
+- `src/` React UI: `App.tsx` (the workspace shell, composer, settings and search), `route.ts` (addresses), `workspace.tsx` (shared selection and the inspector frame), `src/orb/` (relationship layer, canvas), `src/panels/` (core, mission flow, fields, agent, project), `src/pages/` (the editors, lists and forms the panels reuse)
+- `tests/unit` API tests (Vitest) · `tests/e2e` acceptance flow and screenshots (Playwright); `E2E_PORT=<n>` runs one spec on its own port and database
 - `evidence/` recorded test runs, logs, and screenshots
 
 ## Commands

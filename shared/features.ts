@@ -51,7 +51,8 @@ export const FEATURES: Feature[] = [
   f('prompt-lab', 2, 'Deterministic pre-pass: file paths, identifiers, project context, approval-sensitive wording (no model needed)'),
   f('prompt-lab', 2, 'Model analysis with a Sonnet 5.5 / Haiku 5.5 switch, a hard spending cap, and reported token usage (needs ANTHROPIC_API_KEY)'),
   f('prompt-lab', 2, 'Scope-change requests for work beyond the approved assignment'),
-  f('prompt-lab', 2, 'Mission flow from the orb: prompt, pre-pass or model analysis, branch review with accept and decline, team, export'),
+  f('prompt-lab', 2, 'Mission flow from the orb: prompt, pre-pass or model analysis, review with accept and decline, team, export'),
+  f('prompt-lab', 6, 'One copyable Claude Code prompt: the mission Markdown and deployment instructions, approved work only, with anything undecided named'),
 
   f('agent-hq', 1, 'Nine permanent agent definitions: inspect and export (Markdown agent file, JSON manifest)'),
   f('agent-hq', 2, 'Agent constellation: positions and links computed from the definitions (inferred, not observed)'),

@@ -10,7 +10,8 @@ import { PNG } from 'pngjs';
 
 test.describe.configure({ mode: 'serial' });
 
-const SHOTS = process.env.SHOT_DIR ?? 'evidence/screenshots/phase4';
+// Since the single workspace (Phase 6.1) these captures go to that phase's folder, so the Phase 4 set is kept as it was.
+const SHOTS = process.env.SHOT_DIR ?? 'evidence/screenshots/phase6_1';
 const repo = realpathSync(mkdtempSync(join(tmpdir(), 'mc-history-')));
 const g = (...args: string[]) => execFileSync('git', ['-C', repo, '-c', 'user.name=Sample Author', '-c', 'user.email=sample@example.invalid', ...args], { encoding: 'utf8' }).trim();
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -25,8 +26,9 @@ function picture(withButton: boolean): Buffer {
   return PNG.sync.write(image);
 }
 
-async function select(page: Page) {
-  await page.goto('/#/history');
+// Every view is one inspector in the single workspace; the project is chosen in the header.
+async function select(page: Page, path = 'field/memory') {
+  await page.goto(`/#/${path}`);
   await page.getByLabel('Current project').selectOption({ label: 'History Sample' });
 }
 
@@ -56,7 +58,7 @@ test('set up a repository with a rename, a tag, a handoff file and saved screens
 });
 
 test('Git history: nothing until it is read, then every commit with its identifier, a rename shown as a rename, and the diff on request', async ({ page }) => {
-  await select(page);
+  await select(page, 'field/memory/git');
   const panel = page.getByRole('region', { name: 'Git history' });
   await expect(panel).toContainText('History has not been read for this project yet.');
   await expect(panel.getByRole('list', { name: 'Commits' })).toHaveCount(0);
@@ -81,7 +83,7 @@ test('Git history: nothing until it is read, then every commit with its identifi
 });
 
 test('compare two releases: changed files, the rename, and the mission whose accepted file is touched', async ({ page }) => {
-  await select(page);
+  await select(page, 'field/memory/git');
   const compare = page.getByRole('region', { name: 'Compare' });
   await expect(compare.getByLabel('From')).toHaveValue('v1.0.0');
   await expect(compare.getByLabel('To')).toHaveValue('v1.1.0');
@@ -99,7 +101,7 @@ test('compare two releases: changed files, the rename, and the mission whose acc
 });
 
 test('project record: candidates come from the handoff file, a record exists only once added, and a commit basis is checked', async ({ page }) => {
-  await select(page);
+  await select(page, 'field/memory/records');
   const panel = page.getByRole('region', { name: 'Project record' });
   await expect(panel).toContainText('No records yet.');
   await panel.getByRole('button', { name: 'Find candidates in handoff files' }).click();
@@ -128,13 +130,12 @@ test('project record: candidates come from the handoff file, a record exists onl
 });
 
 test('screenshots: collected from the named folder, no commit assumed, a changed capture is different with its region, an unchanged one adds nothing', async ({ page }, testInfo) => {
-  await select(page);
+  await select(page, 'field/memory/screenshots');
   const panel = page.getByRole('region', { name: 'Screenshots' });
   await expect(panel).toContainText("Name this project's screenshot folder");
   await expect(panel).toContainText('No screenshots have been collected for this project.');
 
-  await page.goto('/#/projects');
-  await page.getByRole('list', { name: 'Registered projects' }).getByRole('button', { name: /History Sample/ }).click();
+  await page.goto('/#/project/knowledge');
   await page.getByLabel('Screenshot folder').fill('../elsewhere');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Must be a folder inside the repository');
@@ -142,7 +143,7 @@ test('screenshots: collected from the named folder, no commit assumed, a changed
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
 
-  await page.goto('/#/history');
+  await page.goto('/#/field/memory/screenshots');
   await panel.getByRole('button', { name: /Collect from/ }).click();
   await expect(panel).toContainText('Collected 1 new capture; 0 unchanged');
   const captures = panel.getByRole('list', { name: 'Captures of home' });
@@ -175,7 +176,7 @@ test('screenshots: collected from the named folder, no commit assumed, a changed
   await expect(comparison.getByRole('img', { name: 'Changed pixels marked in red over the compared screenshot' })).toBeVisible();
   await comparison.scrollIntoViewIfNeeded();
   await noOverflow(page);
-  if (testInfo.project.name === 'history') await page.screenshot({ path: `${SHOTS}/desktop-screenshot-comparison.png` });
+  if (testInfo.project.name === 'history') await page.screenshot({ path: `${SHOTS}/desktop-memory-screenshot-comparison.png` });
 
   // Filtering by mission and by "no commit" gives the two galleries.
   await panel.getByLabel('Show').selectOption({ label: 'Mission: Invoicing rework' });
@@ -186,8 +187,7 @@ test('screenshots: collected from the named folder, no commit assumed, a changed
 });
 
 test('feature inventory: scan candidates can be added; duplicate and obsolete results are labelled candidates with evidence', async ({ page }) => {
-  await page.goto('/#/projects');
-  await page.getByRole('list', { name: 'Registered projects' }).getByRole('button', { name: /History Sample/ }).click();
+  await select(page, 'project/inventory');
   const panel = page.getByRole('region', { name: 'Feature inventory' });
   await expect(panel).toContainText('Nothing listed yet.');
   await panel.getByRole('button', { name: 'Scan for candidates' }).click();
@@ -222,28 +222,53 @@ test('the Memory field counts what is stored, a final handoff takes no test resu
   await expect(field).toContainText('Commits read2');
   await expect(field).toContainText('Decisions, bugs and failed approaches2');
   await expect(field).toContainText('Screenshots collected2');
-  await field.getByRole('link', { name: /Open History/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
+  await expect(field).toContainText('Handoffs0');
+  // The field holds its own actions: a row opens that record list in the same inspector, with no page change.
+  await field.getByRole('link', { name: /Commits read/ }).click();
+  await expect(page).toHaveURL(/#\/field\/memory\/git$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Git history' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Git history' }).getByRole('list', { name: 'Commits' }).locator('> li')).toHaveCount(2);
 
   // The four Phase 4 capabilities and the handoff pre-fill are marked implemented. (Since Phase 5, so is the item that followed them.)
-  await page.locator('.capabilities summary').click();
+  // The ledger is no longer on every page: it opens on request from Settings.
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByText(/What is implemented/).click();
   for (const done of ['Git history reading', 'Architectural decision records', 'Screenshot baselines', 'Final handoffs start with the test runs']) {
-    await expect(page.locator('.capabilities li', { hasText: done }).locator('.badge.ok')).toHaveCount(1);
+    await expect(settings.locator('li', { hasText: done }).locator('.badge.ok')).toHaveCount(1);
   }
-  await expect(page.locator('.capabilities li', { hasText: 'populated from recorded execution evidence' }).locator('.badge.ok')).toHaveCount(1);
+  await expect(settings.locator('li', { hasText: 'populated from recorded execution evidence' }).locator('.badge.ok')).toHaveCount(1);
+  await settings.getByRole('button', { name: 'Done' }).click();
 
-  await page.getByRole('button', { name: 'New handoff' }).click();
-  await page.getByLabel('Title').fill('Invoicing: final');
-  await page.getByLabel('Template').selectOption('final');
-  await page.getByLabel('Linked assignment').selectOption({ label: 'Invoicing rework' });
-  await page.getByRole('button', { name: 'Create handoff' }).click();
+  await page.goto('/#/field/memory');
+  await page.getByRole('link', { name: 'New handoff' }).click();
+  const form = page.getByRole('form', { name: 'New handoff' });
+  await form.getByLabel('Title').fill('Invoicing: final');
+  await form.getByLabel('Template').selectOption('final');
+  await form.getByLabel('Linked assignment').selectOption({ label: 'Invoicing rework' });
+  await form.getByRole('button', { name: 'Create handoff' }).click();
+  await expect(page).toHaveURL(/#\/field\/memory\/handoff\//);
+  await expect(page.getByRole('heading', { level: 1, name: 'Invoicing: final' })).toBeVisible();
   await expect(page.getByLabel('Test results')).toHaveValue(''); // no hook recorded a run for this mission
   await expect(page.getByLabel('Unresolved failures')).toHaveValue('');
+  await noOverflow(page);
 
-  await page.getByRole('region', { name: 'Git history' }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${SHOTS}/desktop-history-sample-full.png`, fullPage: true });
-  await page.goto('/#/projects');
+  // The handoff is now counted, and found by the field's search.
+  await page.goto('/#/field/memory');
+  await expect(field).toContainText('Handoffs1');
+  await page.getByLabel('Search memory').fill('invoicing');
+  const results = field.getByRole('list', { name: 'Search results' });
+  await expect(results.getByRole('link', { name: /Invoicing: final/ })).toBeVisible();
+  await expect(results.getByRole('link', { name: /Rename billing to invoicing/ })).toBeVisible();
+  await page.getByLabel('Search memory').fill('');
+  await page.screenshot({ path: `${SHOTS}/desktop-memory.png` });
+
+  await page.goto('/#/field/memory/git');
+  await expect(page.getByRole('region', { name: 'Git history' }).getByRole('list', { name: 'Commits' })).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/desktop-memory-git-history.png` });
+  await page.goto('/#/project/inventory');
   await page.getByRole('region', { name: 'Feature inventory' }).getByRole('button', { name: 'Scan for candidates' }).click();
   await expect(page.getByRole('region', { name: 'Feature inventory' })).toContainText('Scanned 3 source files.');
-  await page.screenshot({ path: `${SHOTS}/desktop-projects-inventory-full.png`, fullPage: true });
+  await noOverflow(page);
+  await page.screenshot({ path: `${SHOTS}/desktop-project-inventory.png` });
 });

@@ -1,0 +1,147 @@
+{
+  "simpler": {
+    "primaryNavigationDestinations": 1,
+    "mainPanelsVisibleAtOnce": 1,
+    "duplicateOrbs": 0,
+    "navigationBars": 0
+  },
+  "documentHeights": {
+    "1440x900": {
+      "core": 900,
+      "review-long": 900,
+      "scope": 900,
+      "read-long-prompt": 900,
+      "team": 900,
+      "export": 900,
+      "run": 900,
+      "run-plan": 900,
+      "build": 900,
+      "verify": 900,
+      "memory": 900,
+      "govern-rules": 900,
+      "agent": 900,
+      "project": 900
+    },
+    "1280x720": {
+      "core": 720,
+      "review-long": 720,
+      "scope": 720,
+      "read-long-prompt": 720,
+      "team": 720,
+      "export": 720,
+      "run": 720,
+      "run-plan": 720,
+      "build": 720,
+      "verify": 720,
+      "memory": 720,
+      "govern-rules": 720,
+      "agent": 720,
+      "project": 720
+    },
+    "1024x768": {
+      "core": 768,
+      "review-long": 768,
+      "scope": 768,
+      "read-long-prompt": 768,
+      "team": 768,
+      "export": 768,
+      "run": 768,
+      "run-plan": 768,
+      "build": 768,
+      "verify": 768,
+      "memory": 768,
+      "govern-rules": 768,
+      "agent": 768,
+      "project": 768
+    },
+    "390x844": {
+      "core": 844,
+      "review-long": 844,
+      "scope": 844,
+      "read-long-prompt": 844,
+      "team": 844,
+      "export": 844,
+      "run": 844,
+      "run-plan": 844,
+      "build": 844,
+      "verify": 844,
+      "memory": 844,
+      "govern-rules": 844,
+      "agent": 844,
+      "project": 844
+    },
+    "412x915": {
+      "core": 915,
+      "review-long": 915,
+      "scope": 915,
+      "read-long-prompt": 915,
+      "team": 915,
+      "export": 915,
+      "run": 915,
+      "run-plan": 915,
+      "build": 915,
+      "verify": 915,
+      "memory": 915,
+      "govern-rules": 915,
+      "agent": 915,
+      "project": 915
+    },
+    "320x568": {
+      "core": 568,
+      "review-long": 568,
+      "scope": 568,
+      "read-long-prompt": 568,
+      "team": 568,
+      "export": 568,
+      "run": 568,
+      "run-plan": 568,
+      "build": 568,
+      "verify": 568,
+      "memory": 568,
+      "govern-rules": 568,
+      "agent": 568,
+      "project": 568
+    },
+    "844x390": {
+      "core": 390,
+      "review-long": 390,
+      "scope": 390,
+      "read-long-prompt": 390,
+      "team": 390,
+      "export": 390,
+      "run": 390,
+      "run-plan": 390,
+      "build": 390,
+      "verify": 390,
+      "memory": 390,
+      "govern-rules": 390,
+      "agent": 390,
+      "project": 390
+    }
+  },
+  "flow": {
+    "withoutDeciding": {
+      "actionsToPrepass": 1,
+      "furtherActionsToCopy": 2,
+      "total": 3,
+      "pageChanges": 0,
+      "note": "The pre-pass always proposes the two standing approval rules; copying without deciding leaves them out and names them."
+    },
+    "withDecisions": {
+      "decisions": 4,
+      "actions": 8,
+      "pageChanges": 0,
+      "note": "Save and run pre-pass, one action per decision, one task added (Enter), Continue to export, Copy."
+    }
+  },
+  "baseline": "evidence/phase6_1-baseline.json",
+  "viewports": [
+    "1440x900",
+    "1280x720",
+    "1024x768",
+    "390x844",
+    "412x915",
+    "320x568",
+    "844x390"
+  ]
+}
