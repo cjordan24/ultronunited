@@ -46,6 +46,8 @@ test('one orb and one inspector from the core through every program view; no nav
   // The core's menu and the labelled "Go to" control both lead in.
   await page.locator('.inspector-foot summary', { hasText: 'More' }).click();
   await page.getByRole('link', { name: 'Program map and planner' }).click();
+  await expect(page.getByRole('list', { name: 'From a picture to a change' })).toBeVisible(); // the program map opens on the screens
+  await page.getByRole('toolbar', { name: 'Program view' }).getByRole('button', { name: 'Orbs' }).click();
   await expect(page.getByRole('region', { name: 'Program inspector' }).getByLabel('Program counts')).toBeVisible();
   expect(await same(), 'same orb in the program view').toBe(true);
   await expect(page.locator('.inspector')).toHaveCount(1);
@@ -72,14 +74,14 @@ test('one orb and one inspector from the core through every program view; no nav
   await page.addInitScript(() => localStorage.removeItem('mc.project'));
   await page.evaluate(() => localStorage.removeItem('mc.project'));
   await page.reload();
-  await hash(page, '#/program');
+  await hash(page, '#/program/orbs');
   await expect(page.getByText('Choose a project in the header')).toBeVisible();
   await expect(page.getByRole('toolbar', { name: 'Program view' })).toHaveCount(0);
 });
 
 test('inspect, edit a sheet, and refresh by reading only what changed', async ({ page }) => {
   await select(page);
-  await page.goto('/#/program');
+  await page.goto('/#/program/orbs');
   const overview = page.getByRole('region', { name: 'Program inspector' });
   await expect(overview.getByLabel('Program counts')).toContainText('modules');
   await page.getByLabel('Search the program').fill('analyse');
@@ -102,7 +104,7 @@ test('inspect, edit a sheet, and refresh by reading only what changed', async ({
   await expect(page.getByRole('region', { name: 'analyse sheet' })).toContainText('Verified');
   // One file changes on disk: the check reads one file and reuses the rest.
   write('src/core/vision.ts', '// Reads an image and returns what is in it.\nexport function analyse() { return 2; }\nexport function normalizeLabels() { return []; }\nexport function detectEdges() { return 0; }\n');
-  await hash(page, '#/program');
+  await hash(page, '#/program/orbs');
   await page.getByRole('button', { name: 'Check for changes' }).click();
   await expect(page.getByLabel('Program counts')).toContainText('1 read, 4 reused');
   // The verified function's source changed, so it is no longer verified, and the sheet says why.
@@ -115,7 +117,7 @@ test('inspect, edit a sheet, and refresh by reading only what changed', async ({
 test('propose, build the workflow, see the team, approve: nothing starts', async ({ page }) => {
   await select(page);
   const before = (await (await page.request.get('/api/assignments')).json()).length;
-  await page.goto('/#/program');
+  await page.goto('/#/program/orbs');
   await page.getByLabel('Search the program').fill('normalizeLabels');
   const boxes = page.getByLabel(/^Tick normalizeLabels/);
   await expect(boxes).toHaveCount(2); // the same name, exported by two files
@@ -186,7 +188,7 @@ test('the document never scrolls and every view is reachable at seven viewports'
       await page.getByRole('toolbar', { name: 'Program view' }).getByRole('button', { name: 'Tree' }).click({ trial: true });
     }
     if (w === 1440 || w === 390 || w === 844) {
-      for (const [name, hashAddr] of [['orbs', '#/program'], ['workflow', `#/program/flow/${proposals[0].id}/workflow`], ['sheet', `#/program/tree/${module}`]]) {
+      for (const [name, hashAddr] of [['orbs', '#/program/orbs'], ['workflow', `#/program/flow/${proposals[0].id}/workflow`], ['sheet', `#/program/tree/${module}`]]) {
         await page.goto('/' + hashAddr); await page.reload();
         await expect(page.getByRole('toolbar', { name: 'Program view' })).toBeVisible();
         await page.waitForTimeout(400);

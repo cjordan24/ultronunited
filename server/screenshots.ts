@@ -180,3 +180,26 @@ export const compareScreenshots = (db: DB, dataDir: string, aId: string, bId: st
 
 // The changed pixels in red on a transparent canvas the size of the comparison. Computed on request, never stored.
 export const diffImage = (db: DB, dataDir: string, aId: string, bId: string): Buffer => PNG.sync.write(diff(db, dataDir, aId, bId).mask);
+
+// ---------- What a collect would do ----------
+// Reads the screenshot folder as a collect would and says, for each PNG, whether it is new, changed or already stored. Writes nothing.
+export function pending(db: DB, projectId: string): { name: string; file: string; state: 'new' | 'changed' }[] {
+  const project = store.getProject(db, projectId);
+  if (!project.screenshotDir) return [];
+  const root = resolveRepoRoot(project.path);
+  let folder: string;
+  try { folder = screenshotFolder(root, project.screenshotDir); } catch { return []; }
+  const latest = db.prepare('SELECT sha256 FROM screenshots WHERE project_id = ? AND screen = ? ORDER BY collected_at DESC, rowid DESC LIMIT 1');
+  const out: { name: string; file: string; state: 'new' | 'changed' }[] = [];
+  for (const path of walk(folder, SCREENSHOT_LIMITS.filesPerCollect).files) {
+    if (!/\.png$/i.test(path) || lstatSync(path).size > SCREENSHOT_LIMITS.fileBytes) continue;
+    const bytes = readFileSync(path);
+    if (!pngSize(bytes)) continue;
+    const name = relative(folder, path).split(sep).join('/').replace(/\.png$/i, '');
+    const have = latest.get(projectId, name) as Row | undefined;
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    if (!have) out.push({ name, file: relative(root, path).split(sep).join('/'), state: 'new' });
+    else if (have.sha256 !== sha) out.push({ name, file: relative(root, path).split(sep).join('/'), state: 'changed' });
+  }
+  return out;
+}

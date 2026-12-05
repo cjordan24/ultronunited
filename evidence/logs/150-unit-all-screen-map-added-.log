@@ -1,0 +1,13 @@
+
+> codestar-mission-control@0.6.1 test
+> vitest run
+
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United
+
+
+ Test Files  11 passed (11)
+      Tests  153 passed (153)
+   Start at  00:34:44
+   Duration  21.85s (tests 83%, import 15%, transform 2%)
+

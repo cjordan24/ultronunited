@@ -126,7 +126,7 @@ function specsFor(path: string, p: Parsed, lines: number): Spec[] {
 
 const toNode = (r: Row): ProgramNode => ({
   id: r.id, projectId: r.project_id, key: r.key, kind: r.external ? 'external' : r.kind, name: r.name, module: r.module, files: JSON.parse(r.files), surface: JSON.parse(r.surface),
-  origin: r.origin, present: !!r.present, link: r.link, interfaces: JSON.parse(r.interfaces), status: r.status, evidence: r.evidence, verifiedAt: r.verified_at, derivedPurpose: r.derived_purpose, purpose: r.purpose,
+  origin: r.origin, present: !!r.present, link: r.link, interfaces: JSON.parse(r.interfaces), region: r.region ? JSON.parse(r.region) : null, status: r.status, evidence: r.evidence, verifiedAt: r.verified_at, derivedPurpose: r.derived_purpose, purpose: r.purpose,
   desired: r.desired, priority: r.priority, issues: (JSON.parse(r.issues) as string[]).map((text) => ({ text, source: 'user' as const })), improvements: JSON.parse(r.improvements),
   tests: [], dependsOn: [], usedBy: [], lines: r.lines, updatedAt: r.updated_at,
 });
@@ -296,12 +296,13 @@ export function updateSheet(db: DB, id: string, patch: z.infer<typeof SheetPatch
   if (patch.status === 'planned' && !mine) throw new HttpError(400, 'Something found in the source cannot be marked planned.');
   if (patch.status === 'verified' && !(patch.evidence ?? '').trim()) throw new HttpError(400, 'Say what shows it works (a test run, a check you made) before marking it verified.');
   if (patch.status === 'untested' && row.status === 'planned' && mine && JSON.parse(row.files).length === 0) throw new HttpError(400, 'A planned node with no files has nothing to be untested yet.');
+  if (patch.region && !row.region) throw new HttpError(400, 'Only a pin on a screen has a region.');
   const t = now();
   const verified = status === 'verified' && row.status !== 'verified';
-  db.prepare(`UPDATE program_nodes SET name = ?, files = ?, purpose = ?, desired = ?, priority = ?, issues = ?, improvements = ?, status = ?, evidence = ?, verified_at = ?, updated_at = ?, link = ?, interfaces = ? WHERE id = ?`)
+  db.prepare(`UPDATE program_nodes SET name = ?, files = ?, purpose = ?, desired = ?, priority = ?, issues = ?, improvements = ?, status = ?, evidence = ?, verified_at = ?, updated_at = ?, link = ?, interfaces = ?, region = ? WHERE id = ?`)
     .run(patch.name ?? row.name, JSON.stringify(patch.files ?? JSON.parse(row.files)), patch.purpose ?? row.purpose, patch.desired ?? row.desired, patch.priority ?? row.priority,
       JSON.stringify(patch.issues ?? JSON.parse(row.issues)), JSON.stringify(patch.improvements ?? JSON.parse(row.improvements)), status,
-      status === 'verified' ? (patch.evidence ?? row.evidence) : patch.status ? '' : row.evidence, verified ? t : status === 'verified' ? row.verified_at : null, t, patch.link ?? row.link, JSON.stringify(patch.interfaces ?? JSON.parse(row.interfaces)), id);
+      status === 'verified' ? (patch.evidence ?? row.evidence) : patch.status ? '' : row.evidence, verified ? t : status === 'verified' ? row.verified_at : null, t, patch.link ?? row.link, JSON.stringify(patch.interfaces ?? JSON.parse(row.interfaces)), patch.region ? JSON.stringify(patch.region) : row.region, id);
   return getNode(db, id);
 }
 
@@ -311,10 +312,13 @@ export function createNode(db: DB, projectId: string, input: z.infer<typeof Node
   const t = now();
   // Another program is not planned, and not in the source: it exists, and nothing here can check it, so it is untested.
   const external = input.kind === 'external';
-  db.prepare(`INSERT INTO program_nodes (id, project_id, key, kind, name, module, files, origin, status, purpose, desired, priority, external, link, interfaces, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'user', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, projectId, `${external ? 'external' : 'planned'}:${id.slice(0, 8)}`, external ? 'service' : input.kind, input.name, external ? '' : input.module, JSON.stringify(input.files), external ? 'untested' : 'planned',
-      input.purpose, input.desired, input.priority, external ? 1 : 0, input.link, JSON.stringify(input.interfaces), t, t);
+  // A pin marks something that is already on a screen, so it is not planned: it is untested until something checks it.
+  const pin = !!input.region;
+  if (pin && input.kind !== 'ui') throw new HttpError(400, 'A pin on a screen is a screen item.');
+  db.prepare(`INSERT INTO program_nodes (id, project_id, key, kind, name, module, files, origin, status, purpose, desired, priority, external, link, interfaces, region, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'user', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, projectId, `${external ? 'external' : pin ? 'pin' : 'planned'}:${id.slice(0, 8)}`, external ? 'service' : input.kind, input.name, external ? '' : input.module, JSON.stringify(input.files), external || pin ? 'untested' : 'planned',
+      input.purpose, input.desired, input.priority, external ? 1 : 0, input.link, JSON.stringify(input.interfaces), input.region ? JSON.stringify(input.region) : '', t, t);
   return getNode(db, id);
 }
 
@@ -342,3 +346,32 @@ export function fingerprintsOf(db: DB, projectId: string, paths: string[]): Reco
 
 export const programFiles = (db: DB, projectId: string) =>
   (db.prepare('SELECT path, lines, parsed FROM program_files WHERE project_id = ? ORDER BY path').all(projectId) as Row[]).map((r) => ({ path: r.path as string, lines: r.lines as number, parsed: JSON.parse(r.parsed) as Parsed }));
+
+// ---------- Which files a pin may belong to ----------
+// A pin is the user's eye on a picture; the source is found by words. These are candidates, ranked by how many of the pin's own
+// words a file's labels, names or comments hold. Nothing here is a verdict: the user ticks the ones that are right.
+const STOP = new Set(['the', 'and', 'for', 'this', 'that', 'with', 'from', 'into', 'button', 'panel', 'bar', 'tab', 'menu', 'new', 'add', 'make', 'move', 'change', 'show']);
+export function fileCandidates(db: DB, id: string): { file: string; why: string; score: number }[] {
+  const node = getNode(db, id);
+  const words = [...new Set(`${node.name} ${node.purpose} ${node.desired}`.toLowerCase().match(/[a-z][a-z0-9]{2,}/g) ?? [])].filter((w) => !STOP.has(w)).slice(0, 16);
+  if (words.length === 0) return [];
+  const mine = new Set(node.files);
+  const out: { file: string; why: string; score: number }[] = [];
+  const name = node.name.toLowerCase().replace(/\s+/g, ' ');
+  for (const f of programFiles(db, node.projectId)) {
+    // Records, copies and generated output name things without being where they are made.
+    if (isTestFile(f.path) || mine.has(f.path) || /(^|\/)(audits?|docs?|evidence|history|dist|vendor|originals|screenshots?|logs?)\//.test(f.path)) continue;
+    const labels = [...f.parsed.controls, ...f.parsed.symbols.map((s) => s.name)];
+    const hits: string[] = [];
+    let score = 0;
+    // People name a pin by what it says on screen, so a control whose text is the pin's name, or most of it, is the strongest sign.
+    const said = f.parsed.controls.find((c) => c.length >= 4 && (name === c.toLowerCase() || name.includes(c.toLowerCase())));
+    if (said) { score += 8; hits.push(`says "${said}"`); }
+    for (const w of words) {
+      const inLabel = labels.find((l) => l.toLowerCase().includes(w));
+      if (inLabel) { score += 3; hits.push(`"${inLabel}"`); } else if (f.path.toLowerCase().includes(w)) { score += 2; hits.push(`name has "${w}"`); } else if (f.parsed.summary.toLowerCase().includes(w)) { score += 1; hits.push(`comment has "${w}"`); }
+    }
+    if (score >= 3) out.push({ file: f.path, why: [...new Set(hits)].slice(0, 3).join(', '), score });
+  }
+  return out.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file)).slice(0, 6);
+}

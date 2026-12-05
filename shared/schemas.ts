@@ -784,15 +784,23 @@ export const ExchangeInterface = z.object({
 export type ExchangeInterface = z.infer<typeof ExchangeInterface>;
 
 // The editable sheet. Only the user's words are stored in these fields; what the scan derived is read-only.
+// Where something is on a captured screen: the screen's name (its file in the screenshot folder, without the extension) and a
+// rectangle as fractions of the picture, so it still lands in the same place if the picture is shown at another size.
+export const Region = z.object({
+  screen: text(200).min(1), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0.005).max(1), h: z.number().min(0.005).max(1),
+}).strict().refine((r) => r.x + r.w <= 1.0001 && r.y + r.h <= 1.0001, 'The region must lie inside the screen.');
+export type Region = z.infer<typeof Region>;
+
 export const SheetPatch = z.object({
   name: text(160).min(1), purpose: text(2000), desired: text(2000), priority: z.enum(PRIORITIES),
   issues: lines500(30), improvements: lines500(30), files: lines500(50),
-  status: z.enum(NODE_STATUSES), evidence: text(500), link: text(500), interfaces: z.array(ExchangeInterface).max(20),
+  status: z.enum(NODE_STATUSES), evidence: text(500), link: text(500), interfaces: z.array(ExchangeInterface).max(20), region: Region,
 }).partial().strict();
 export const NodeInput = z.object({
   name: text(160).min(1), kind: z.enum(NODE_KINDS).default('function'), module: text(300).default(''),
   files: lines500(50).default([]), purpose: text(2000).default(''), desired: text(2000).default(''), priority: z.enum(PRIORITIES).default(''),
   link: text(500).default(''), interfaces: z.array(ExchangeInterface).max(20).default([]),
+  region: Region.nullable().default(null), // a pin: something found by eye on a captured screen
 }).strict();
 
 export interface ProgramNode {
@@ -817,6 +825,7 @@ export interface ProgramNode {
   improvements: string[];
   link: string; // where an external program lives; empty otherwise
   interfaces: ExchangeInterface[]; // external programs only
+  region: Region | null; // a pin on a captured screen. The user put it there; the scan neither finds nor moves it.
   tests: { file: string; by: 'import' | 'name' }[]; // test files that import this node's files, or share their name
   dependsOn: string[]; // a module: the modules it imports from. Anything else: the files its files import
   usedBy: string[]; // the same, the other way round
@@ -907,4 +916,37 @@ export interface WorkflowPlan {
   declined: Team['declined'];
   profile: (typeof RESOURCE_PROFILES)[number];
   warnings: string[];
+}
+
+// ====================== Screens ======================
+// The capture file a session writes beside the screenshots. Everything in it is a statement by whoever wrote it: it is read, checked
+// for shape, and shown as stated. Mission Control never starts the app or makes a picture itself.
+export const ScreenManifest = z.object({
+  commit: z.string().regex(/^[0-9a-f]{7,64}$/i).optional(), branch: text(200).optional(), dirty: z.boolean().optional(),
+  capturedAt: text(40).optional(), command: text(300).optional(),
+  screens: z.array(z.object({ file: text(300).min(1), title: text(120).optional(), how: text(300).optional() }).passthrough()).max(200).default([]),
+  skipped: z.array(z.object({ name: text(120), reason: text(300) }).passthrough()).max(100).default([]),
+}).passthrough();
+export type ScreenManifest = z.infer<typeof ScreenManifest>;
+
+export interface ScreenEntry {
+  name: string; // the file's path inside the folder without its extension, e.g. desktop/studio
+  title: string; // from the capture file where it gave one
+  how: string; // how the capture file says the screen was reached
+  group: string; // the folder part, e.g. desktop or mobile
+  latest: Screenshot | null; // the newest collected capture
+  baseline: Screenshot | null;
+  captures: number;
+  pins: number;
+  onDiskNotCollected: boolean; // the folder holds a PNG for it that Mission Control has not copied yet
+}
+export interface ScreensView {
+  folder: string; // the project's screenshot folder; empty until named
+  manifest: { commit: string | null; branch: string | null; dirty: boolean | null; capturedAt: string | null; command: string | null; skipped: { name: string; reason: string }[] } | null;
+  manifestProblem: string | null;
+  repo: { head: string | null; branch: string | null; uncommitted: number };
+  // How the code has moved since the captures were taken, counted by Git. Nothing here says the screens look different.
+  since: { state: 'same' | 'behind' | 'unknown'; commits: number; changedFiles: string[]; moreFiles: number; basis: string };
+  screens: ScreenEntry[];
+  onDiskNotCollected: number;
 }

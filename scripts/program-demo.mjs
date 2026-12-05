@@ -45,7 +45,7 @@ let page;
 try {
   page = await open(1440, 900);
   // 1. Inspect: the program, as found in the source.
-  await page.goto(`${base}/#/program`);
+  await page.goto(`${base}/#/program/orbs`);
   await page.getByRole('list', { name: 'Modules' }).waitFor({ state: 'attached' });
   const overview = page.getByRole('region', { name: 'Program inspector' });
   await overview.getByLabel('Program counts').waitFor();
@@ -153,7 +153,7 @@ try {
 
   // 8. The same on a phone.
   const phone = await open(390, 844);
-  await phone.goto(`${base}/#/program`);
+  await phone.goto(`${base}/#/program/orbs`);
   // On a stage this small the orb is a backdrop and the inventory carries the same destinations.
   await phone.getByRole('toolbar', { name: 'Program view' }).waitFor();
   await phone.getByRole('region', { name: 'Program inspector' }).getByLabel('Program counts').waitFor();

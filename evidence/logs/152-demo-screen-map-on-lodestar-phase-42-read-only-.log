@@ -1,0 +1,28 @@
+PASS  before anything is collected the screens view says so and offers to collect  (No screen pictures yet. A session in Lodestar (Phase 42) makes them in audits/phase42/scre)
+PASS  the way from a picture to a change is shown as six steps
+PASS  first run: the document does not scroll  ({"h":0,"w":0})
+PASS  the pictures were collected, one screen each  (11 screens)
+PASS  the age of the pictures is not guessed when no commit is stated  (The capture file names no commit, so nothing can be counted.)
+PASS  the picture is shown at its own proportions  (1440x900)
+PASS  screens view: the document does not scroll  ({"h":0,"w":0})
+CANDIDATES 200 [{"file":"src/dit/core/pairing.js","why":"\"clapInPicture\"","score":3},{"file":"src/knowledge/model.js","why":"\"setPinned\"","score":3},{"file":"src/studio/na
+PASS  the drag made a pin: a screen item on that picture, untested, and the user's  ({"screen":"42-11-vision-camplot-desktop","x":0.447,"y":0.352,"w":0.127,"h":0.047})
+PASS  the pin lies where it was drawn  ({"screen":"42-11-vision-camplot-desktop","x":0.447,"y":0.352,"w":0.127,"h":0.047})
+PASS  the sheet shows the pinned area cut from the picture
+CANDIDATES 200 [{"file":"src/workspaces/image-intake.js","why":"says \"Export to CamPlot\", \"Export to CamPlot\", \"Edit findings\"","score":23},{"file":"src/workspaces/visio
+PASS  candidate files are offered from the pin's own words, each with its reason  (src/workspaces/image-intake.js, src/workspaces/vision.js, src/zen/garden/workspace.js)
+PASS  Camplot source is among the candidates  (src/workspaces/image-intake.js, src/workspaces/vision.js, src/zen/garden/workspace.js, src/workspaces/camplot-export-ui.js, src/studio/vision/camplot-files.js, src/workspaces/model-intake.js)
+CANDIDATES 200 [{"file":"src/workspaces/vision.js","why":"says \"Export to CamPlot\", \"Export to CamPlot\", \"Add a picture\"","score":17},{"file":"src/zen/garden/workspace.j
+PASS  workflow: the document does not scroll  ({"h":0,"w":0})
+PASS  the handoff says where on the screen the change is, and which picture to look at
+PASS  the handoff holds the wanted change in the user's words
+PASS  the handoff stays inside the chosen files and names tests  (35 lines)
+PASS  approve: the document does not scroll  ({"h":0,"w":0})
+PASS  the capture handoff names the folder, forbids source edits and lists candidate screens  (87 lines)
+PASS  nothing was approved or started by the walk-through  (0 missions)
+CANDIDATES 200 [{"file":"src/workspaces/vision.js","why":"says \"Export to CamPlot\", \"Export to CamPlot\", \"Add a picture\"","score":17},{"file":"src/zen/garden/workspace.j
+PASS  1024x700: the document does not scroll  ({"h":0,"w":0})
+PASS  phone: the document does not scroll  ({"h":0,"w":0})
+PASS  the program's repository is unchanged: same commit, same status  (d067fea)
+
+22/22 checks passed

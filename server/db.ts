@@ -429,6 +429,10 @@ const MIGRATIONS: string[] = [
   DROP TABLE program_proposals;
   ALTER TABLE program_proposals_new RENAME TO program_proposals;
   `,
+  // 10: A pin on a captured screen is a screen node with a region on one screenshot. The region is the user's; a refresh never touches it.
+  `
+  ALTER TABLE program_nodes ADD COLUMN region TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 export function openDb(file: string): DB {

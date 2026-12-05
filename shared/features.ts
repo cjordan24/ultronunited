@@ -98,6 +98,9 @@ FEATURES.push(
   f('program', 6, 'Editable implementation workflow: tasks, order, scope, targeted tests, acceptance criteria, recommended team from the factory, parallel and sequential steps'),
   f('program', 6, 'Approval creates the mission, its handoff and a concise Claude Code prompt; nothing is launched'),
   f('program', 6, 'Outcome check: the inventory changes only on a recorded completed run and passing test AND a real change in the project\'s folder'),
+  f('program', 6, 'Screen map: the program as the pictures of its screens, collected from the project\'s own screenshot folder (a session makes them; Mission Control makes none), with the commit the user states and Git\'s count of changes since'),
+  f('program', 6, 'Pins on a picture: a dragged or keyed region is a screen item with a sheet, candidate files found from its words, and a proposal whose handoff names the picture and the place'),
+  f('program', 6, 'Capture handoff: a Markdown file that has a session in the project make the pictures and a capture file, with rules that forbid editing source and storing credentials'),
 );
 
 export const EXECUTION_STATES = [

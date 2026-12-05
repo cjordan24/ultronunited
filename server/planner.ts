@@ -17,6 +17,7 @@ import { COMMON_NAMES, ENTRY_LIKE } from './inventory.ts';
 import { overlaps } from './policy.ts';
 import { fingerprintsOf, getGraph, isTestFile, markVerified, moduleKeyOf, programFiles, refreshProgram } from './program.ts';
 import { resolveRepoRoot } from './scan.ts';
+import { screensView } from './screens.ts';
 import * as store from './store.ts';
 
 type Row = Record<string, any>;
@@ -225,13 +226,19 @@ export function deleteProposal(db: DB, id: string) {
 
 // ====================== The workflow ======================
 const layerWords = (file: string) => (/\.(tsx|jsx|css|scss|html|vue|svelte)$/.test(file) ? ' (user-facing UI)' : /(^|\/)(server|api|backend|services?)\//.test(file) ? ' (server)' : '');
-const noun = (n: ProgramNode) => ({ module: 'module', function: 'function', ui: 'screen', service: 'service', external: 'external program' })[n.kind];
+const noun = (n: ProgramNode) => (n.region ? 'pinned area' : ({ module: 'module', function: 'function', ui: 'screen', service: 'service', external: 'external program' })[n.kind]);
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'exchange';
 const extOf = (f: string) => /\.[a-z0-9]+$/i.exec(f)?.[0] ?? '.js';
 const GENERIC_EXCLUSIONS = ['Any file not listed in a task', 'Adding a dependency, framework or build step', 'Deleting anything the tasks do not name'];
 const SMALL = 12; // a module with more files than this must have the files that change named by the user
 
 // A fixed template per kind of change. It names real files from the model and leaves the user to edit it.
+// Source files whose own names say they already handle another program (CamPlot: camplot-export.js). Candidates by name only.
+const namedFor = (known: Iterable<string>, slug: string) => {
+  const words = slug.split('-').filter((w) => w.length >= 4);
+  return words.length ? [...known].filter((f) => !isTestFile(f) && /\.(m?[jt]sx?|cjs)$/.test(f) && !/(^|\/)(audits?|docs?|evidence|dist|vendor|originals)\//.test(f) && words.some((w) => f.toLowerCase().includes(w))).slice(0, 6) : [];
+};
+
 export function generateWorkflow(db: DB, id: string): { proposal: Proposal; warnings: string[] } {
   const r = row(db, id);
   locked(r);
@@ -282,7 +289,10 @@ export function generateWorkflow(db: DB, id: string): { proposal: Proposal; warn
     // The other program's "receive" is what this program must write (an exporter); its "send" is what this program must read (an importer).
     const sends = modes.size === 0 || modes.has('receive') || modes.has('both');
     const receives = modes.size === 0 || modes.has('send') || modes.has('both');
-    const code = own.length ? own : null;
+    // Files whose own names say they already handle this program: the work extends them rather than adding a second exporter.
+    const already = namedFor(known, slug);
+    const code = own.length ? own : already.length ? already : null;
+    if (already.length && !own.length) warnings.push(`Files named for ${extNames} already exist: ${already.join(', ')}. The exporter and importer tasks extend them. Read them first; if one already writes what ${extNames} takes in, say so and change only what is missing.`);
     const contract = add(`Write the exchange contract for ${extNames}: each format, which way it goes, the checks on anything received, and what is still unconfirmed`, [`docs/exchange/${slug}.md`]);
     const after: number[] = [];
     // "Send" is what this program gives to the other one, "receive" what it takes from it.
@@ -313,6 +323,7 @@ export function generateWorkflow(db: DB, id: string): { proposal: Proposal; warn
     impl = [a, b, add(`Remove ${rest.map((n) => n.name).join(', ')} once nothing uses ${rest.length > 1 ? 'them' : 'it'}`, filesOf(rest), [b])];
   }
   if (impl.length === 0) impl = [add(`${p.kind[0].toUpperCase()}${p.kind.slice(1)} ${names || p.newName}${why}`, [])];
+  for (const n of nodes.filter((x) => x.region && x.files.length === 0)) warnings.push(`The pin "${n.name}" has no files yet. Open its sheet, choose the files behind it (candidates are listed there) and build the workflow again.`);
   if (tasks.some((t) => t.files.length === 0)) warnings.push('A task has no files yet. Name the files it changes: nothing outside the listed files can be edited.');
   if (nodes.some((n) => n.kind === 'module' && n.files.length > SMALL) && own.length === 0 && p.kind !== 'remove') warnings.push('A whole module is selected. Name the files that change.');
 
@@ -344,6 +355,7 @@ export function generateWorkflow(db: DB, id: string): { proposal: Proposal; warn
   if (!command) warnings.push('No test command was found in package.json, so no test is named. Add one before approving.');
 
   const verified = graph.nodes.filter((n) => n.status === 'verified' && n.present && nodes.every((t) => t.module === n.module || t.key === n.module) && !nodes.some((t) => t.key === n.key)).slice(0, 5);
+  const pinned = nodes.filter((n) => n.region);
   const dependents = unique(nodes.flatMap((n) => n.usedBy).filter((f) => !isTestFile(f) && !targetFiles.includes(f))).slice(0, 6);
   const workflow: Workflow = {
     tasks: tasks.map((t, i) => ({ id: `t${i + 1}`, title: t.title, files: t.files, dependsOn: t.dependsOn.map((d) => `t${d}`) })),
@@ -358,6 +370,7 @@ export function generateWorkflow(db: DB, id: string): { proposal: Proposal; warn
       ...(p.kind === 'connect' ? ['A file exported from the other program is read, previewed and applied only after the user confirms, with a test that uses a real exported sample', 'What this program writes is read back by the other program without loss, shown by importing it there (the user does this step)', 'The exchange contract file states every format, direction and check, and marks what is not yet confirmed'] : []),
       ...(p.kind === 'remove' || p.kind === 'replace' || p.kind === 'consolidate' ? [`No import of ${names} remains in the program`] : []),
       ...(p.kind === 'improve' && nodes[0]?.desired ? [nodes[0].desired.slice(0, 200)] : []),
+      ...pinned.map((n) => `On screen ${n.region!.screen}, the pinned area "${n.name}" looks and behaves as the desired change says, checked by capturing the screens again and looking at it`),
       ...(command ? [`\`${command}\` exits with status 0 and the run is recorded`] : []),
       'Only the files listed in the tasks changed',
     ],
@@ -432,6 +445,25 @@ export function planOf(db: DB, id: string): WorkflowPlan {
 }
 
 // ====================== The concise prompt ======================
+// Where on screen a change is meant, for a session that cannot see the user's finger: the pinned screen, its place on it, and the
+// picture to look at before anything is changed. The commit is the one the user stated when the picture was collected.
+function onScreen(db: DB, p: Proposal): string[] {
+  const pins = getGraph(db, p.projectId).nodes.filter((n) => n.region && p.targets.includes(n.key));
+  if (pins.length === 0) return [];
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const latest = db.prepare('SELECT source_path, commit_hash FROM screenshots WHERE project_id = ? AND screen = ? ORDER BY collected_at DESC, rowid DESC LIMIT 1');
+  const command = screensView(db, p.projectId).manifest?.command;
+  return [
+    '## On screen',
+    pins.map((n) => {
+      const r = n.region!;
+      const shot = latest.get(p.projectId, r.screen) as Row | undefined;
+      return `- **${n.name}**: screen \`${r.screen}\`, ${pct(r.x)} from the left, ${pct(r.y)} from the top, ${pct(r.w)} wide, ${pct(r.h)} tall.${shot ? ` Picture: \`${shot.source_path}\`${shot.commit_hash ? ` (taken at ${String(shot.commit_hash).slice(0, 7)})` : ''}. Look at it before changing anything.` : ' No picture of this screen is stored.'}${n.desired ? `\n  Wanted: ${n.desired.replace(/\s+/g, ' ').slice(0, 300)}` : ''}`;
+    }).join('\n'),
+    command ? `After the change, capture the screens again with \`${command}\` and look at the pinned area.` : 'After the change, capture the screens again and look at the pinned area.',
+  ];
+}
+
 export function conciseMarkdown(db: DB, id: string): string {
   const p = getProposal(db, id);
   const plan = planOf(db, id);
@@ -445,6 +477,7 @@ export function conciseMarkdown(db: DB, id: string): string {
     `Change only these files:\n${list(unique(w.tasks.flatMap((t) => t.files)).map((f) => `\`${f}\``))}`,
     `Do not:\n${list(w.exclusions)}`,
     ...(w.protectedFunctionality.length ? [`Keep working:\n${list(w.protectedFunctionality)}`] : []),
+    ...onScreen(db, p),
     '## Tasks, in order',
     w.tasks.map((t, i) => taskLine(plan.tasks[i], i)).join('\n'),
     '## Tests',
@@ -534,6 +567,7 @@ export function exchangeMarkdown(db: DB, id: string): string {
   const nodes = p.targets.map((k) => graph.nodes.find((n) => n.key === k)).filter((n): n is ProgramNode => !!n);
   const ext = nodes.filter((n) => n.kind === 'external');
   const ours = nodes.filter((n) => n.kind !== 'external');
+  const already = ext[0] ? namedFor(programFiles(db, p.projectId).map((f) => f.path), slugOf(ext[0].name)) : [];
   const plan = planOf(db, id);
   const w = p.workflow;
   const list = (xs: string[]) => (xs.length ? xs.map((x) => `- ${x}`).join('\n') : '- None.');
@@ -555,6 +589,7 @@ export function exchangeMarkdown(db: DB, id: string): string {
     '### Not yet known: do these before writing code',
     list([...(unconfirmed.length ? [`${unconfirmed.length} of the interfaces above are assumed, taken from the program's public pages or from what the user remembers, and not from a file it produced.`] : []), 'The exact structure, version and encoding of every file above, read from a **real export made by the user** from the other program. Ask the user for one. Do not infer it from the program\'s website or from this table.', 'Whether the other program accepts each file when imported, which only the user can try.']),
     `## This program's side`,
+    ...(already.length ? [`Files already named for ${ext.map((e) => e.name).join(', ')}, found by name: ${already.map((f) => `\`${f}\``).join(', ')}. Read them first. The exporter and importer tasks below extend them; if one already writes what the other program takes in, say so and change only what is missing.`] : []),
     list(ours.map((n) => `${n.kind === 'module' ? 'Module' : n.kind} \`${n.name}\`${n.files.length && n.kind !== 'module' ? ` in \`${n.files[0]}\`` : ''}${n.purpose ? `: ${n.purpose}` : ''}${n.desired ? ` (wanted: ${n.desired})` : ''}${n.tests.length ? `. Tests that touch it: ${n.tests.slice(0, 3).map((t) => `\`${t.file}\``).join(', ')}` : ''}`)),
     '## Rules for anything that comes from the other program',
     list([

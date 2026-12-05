@@ -15,6 +15,7 @@ import { MissionPanel } from './panels/MissionPanel.tsx';
 import { ProjectPanel } from './panels/ProjectPanel.tsx';
 import { InventoryPanel } from './program/Inventory.tsx';
 import { Overview, PlannedForm, Recommendations } from './program/Overview.tsx';
+import { ScreensInspector } from './program/Screens.tsx';
 import { moduleName, programTopology } from './program/model.ts';
 import { ProposalPanel } from './program/Proposal.tsx';
 import { NodeSheet } from './program/Sheet.tsx';
@@ -154,7 +155,7 @@ export function App() {
 
   return (
     <WorkspaceContext.Provider value={ws}>
-      <div className={`ws${open ? ' open' : ''}${composing && short ? ' composing' : ''}${inProgram ? ` program${inventory ? ' left-open' : ''}` : ''}`}>
+      <div className={`ws${open ? ' open' : ''}${composing && short ? ' composing' : ''}${inProgram ? ` program${inventory ? ' left-open' : ''}${route.panel === 'program' && route.view === 'screens' ? ' screens' : ''}` : ''}`}>
         <header className="ws-head">
           <a className="brand" href="#/" aria-label="Mission Control home"><span className="brand-mark" aria-hidden="true">✦</span></a>
           <select aria-label="Current project" value={project?.id ?? ''} onChange={(e) => { if (e.target.value.startsWith('#')) go(...e.target.value.slice(2).split('/')); else ws.selectProject(e.target.value); }}>
@@ -349,5 +350,6 @@ function ProgramInspector({ route }: { route: Extract<Route, { panel: 'program' 
   if (route.view === 'flow' && (route.id === 'new' || program.proposals.some((p) => p.id === route.id))) return <ProposalPanel id={route.id} step={route.step} />;
   const node = route.id ? program.byId.get(route.id) : undefined;
   if (node) return <NodeSheet key={node.id} node={node} view={route.view} />;
+  if (route.view === 'screens') return <ScreensInspector route={route} />;
   return <Overview view={route.view} />;
 }

@@ -8,10 +8,11 @@ import { Pager, usePage } from '../ui.tsx';
 import { childrenOf, isTestPath as isTestFile, moduleFlow, moduleName, shownModules, workflowFlow, type Flow } from './model.ts';
 import { usePlan } from './Proposal.tsx';
 import { KIND_LABEL } from './Sheet.tsx';
+import { ScreenStage } from './Screens.tsx';
 import type { ProgramState } from './useProgram.ts';
 
 type ProgramRoute = Extract<Route, { panel: 'program' }>;
-const VIEWS = [['orbs', 'Orbs'], ['tree', 'Tree'], ['flow', 'Flow']] as const;
+const VIEWS = [['screens', 'Screens'], ['orbs', 'Orbs'], ['tree', 'Tree'], ['flow', 'Flow']] as const;
 
 export function StageBar({ route, hidden, inventoryOpen, onInventory }: { route: ProgramRoute; hidden: number; inventoryOpen: boolean; onInventory: () => void }) {
   return (
@@ -115,6 +116,7 @@ export function StageView({ route, program }: { route: ProgramRoute; program: Pr
   const proposal = route.view === 'flow' ? program.proposals.find((p) => p.id === route.id) : undefined;
   return (
     <div className="stage-view">
+      {route.view === 'screens' && <ScreenStage route={route} program={program} />}
       {route.view === 'tree' && <Tree graph={graph} route={route} project={graph.head ? `Program · ${graph.head}` : 'Program'} />}
       {route.view === 'flow' && (proposal ? <WorkflowChart proposal={proposal} /> : <ModuleChart graph={graph} route={route} pinned={program.selected} />)}
     </div>

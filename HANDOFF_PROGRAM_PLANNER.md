@@ -5,6 +5,8 @@
 - One feature, not phased. No new dependency, framework or database: one SQLite migration (number 8) in the existing file.
 - It is in the **local app** (`src/`, `server/`). The cloud app (`cloud/`) is unchanged; see "Bot Farm" below.
 
+> **Superseded in part (2026-12-05), see `HANDOFF_SCREEN_MAP.md`.** The program map now opens on **Screens**: the program as the pictures of its screens, with pins. Orbs, Tree and Flow below are still there, one button away (`#/program/orbs`). The Lodestar demonstration below ran on `Lodestar Prod`, a copy last committed 19 Nov 2026, which is **not** the current version; the current one is Phase 42, `Lodestar-Worktrees/lodestar-equipment`.
+
 ## How to open it
 Core inspector ▸ **More ▸ Program map and planner**, or the **Go to** menu ▸ **Program**, or ⌘K ▸ "Program map", or `#/program`. A project must be selected in the header. Opening it checks the repository for changes (one stat call per unchanged file).
 

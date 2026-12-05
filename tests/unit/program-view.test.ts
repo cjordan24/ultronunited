@@ -2,10 +2,10 @@
 // inventory search. No server, no model: the same graph must always give the same picture.
 import { describe, expect, it } from 'vitest';
 import type { ProgramGraph, ProgramNode, WorkflowPlan } from '../../shared/schemas.ts';
-import { layers, moduleFlow, programTopology, searchNodes, SHOWN, shownModules, workflowFlow } from '../../src/program/model.ts';
+import { layers, moduleFlow, pinsOn, programTopology, screenId, screenOf, screenSteps, searchNodes, SHOWN, shownModules, workflowFlow } from '../../src/program/model.ts';
 
 const node = (over: Partial<ProgramNode> & { key: string; name: string }): ProgramNode => ({
-  id: over.key, projectId: 'p', kind: 'module', module: '', files: ['x.ts'], surface: [], origin: 'scan', present: true, link: '', interfaces: [], status: 'untested', evidence: '', verifiedAt: null,
+  id: over.key, projectId: 'p', kind: 'module', module: '', files: ['x.ts'], surface: [], origin: 'scan', present: true, link: '', interfaces: [], region: null, status: 'untested', evidence: '', verifiedAt: null,
   derivedPurpose: '', purpose: '', desired: '', priority: '', issues: [], improvements: [], tests: [], dependsOn: [], usedBy: [], lines: 1, updatedAt: '', ...over,
 });
 const graphOf = (n: number): ProgramGraph => {
@@ -86,5 +86,36 @@ describe('the inventory search', () => {
     expect(searchNodes(nodes, { q: '', kind: 'function', status: '' }).map((n) => n.name)).toEqual(['analyse']);
     expect(searchNodes(nodes, { q: '', kind: '', status: 'planned' }).map((n) => n.name)).toEqual(['CamPlot']);
     expect(searchNodes(nodes, { q: 'export vision', kind: '', status: '' })).toEqual([]);
+  });
+});
+
+describe('screens', () => {
+  const graph = (nodes: ProgramNode[]) => ({ projectId: 'p', scannedAt: null, head: null, files: 0, truncated: false, nodes, edges: [] });
+  const pin = node({ key: 'pin:1', name: 'Add light', kind: 'ui', origin: 'user', region: { screen: 'desktop/studio', x: 0.1, y: 0.1, w: 0.2, h: 0.1 } });
+  const shot = { id: 's1' } as any;
+  const entry = (name: string, latest: unknown = shot) => ({ name, title: '', how: '', group: '', latest, baseline: latest, captures: 1, pins: 0, onDiskNotCollected: false }) as any;
+  const view = (over: Record<string, unknown> = {}) => ({ folder: 'f', manifest: null, manifestProblem: null, repo: { head: null, branch: null, uncommitted: 0 }, since: { state: 'same', commits: 0, changedFiles: [], moreFiles: 0, basis: '' }, screens: [entry('desktop/library', null), entry('desktop/studio')], onDiskNotCollected: 0, ...over }) as any;
+
+  it('reads the screen from the address: a ~name, a pin, or the first screen with a picture', () => {
+    expect(screenOf(screenId('mobile/x'), graph([pin]), view())).toBe('mobile/x');
+    expect(screenOf('pin:1', graph([pin]), view())).toBe('desktop/studio'); // by node id
+    expect(screenOf('', graph([pin]), view())).toBe('desktop/studio'); // library has no picture
+    expect(screenOf('', null, null)).toBe('');
+    expect(pinsOn(graph([pin, node({ key: 'm', name: 'm' })]), 'desktop/studio').map((n) => n.key)).toEqual(['pin:1']);
+  });
+
+  it('moves from capture to launch only on stored facts', () => {
+    const none = screenSteps(graph([]), view({ screens: [], folder: '' }), []);
+    expect(none.current).toBe('capture');
+    expect(none.steps.every((s) => !s.done)).toBe(true);
+    expect(screenSteps(graph([]), view({ onDiskNotCollected: 2 }), []).current).toBe('collect');
+    expect(screenSteps(graph([]), view(), []).current).toBe('pin');
+    expect(screenSteps(graph([pin]), view(), []).current).toBe('propose');
+    const proposal = (status: string, targets = ['pin:1']) => ({ id: 'q', status, targets }) as any;
+    expect(screenSteps(graph([pin]), view(), [proposal('rejected')]).current).toBe('propose'); // a rejected proposal does not count
+    expect(screenSteps(graph([pin]), view(), [proposal('draft', ['fn:other'])]).current).toBe('propose'); // one about something else does not count
+    expect(screenSteps(graph([pin]), view(), [proposal('planned')]).current).toBe('approve');
+    expect(screenSteps(graph([pin]), view(), [proposal('approved')]).current).toBe('launch');
+    expect(screenSteps(graph([pin]), view(), [proposal('implemented')]).steps.every((s) => s.done)).toBe(true);
   });
 });

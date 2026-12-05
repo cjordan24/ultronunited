@@ -22,6 +22,7 @@ import { HttpError } from './http.ts';
 import * as inventory from './inventory.ts';
 import * as planner from './planner.ts';
 import * as program from './program.ts';
+import * as screens from './screens.ts';
 import * as shots from './screenshots.ts';
 import * as runs from './runs.ts';
 import * as sessions from './sessions.ts';
@@ -241,6 +242,9 @@ const routes: Route[] = [
   ['POST', new RegExp(`^/api/projects/${ID}/program/nodes$`), ({ db, params, body }) => program.createNode(db, params[0], NodeInput.parse(body))],
   ['PATCH', new RegExp(`^/api/program/nodes/${ID}$`), ({ db, params, body }) => program.updateSheet(db, params[0], SheetPatch.parse(body))],
   ['DELETE', new RegExp(`^/api/program/nodes/${ID}$`), ({ db, params }) => program.deleteNode(db, params[0])],
+  ['GET', new RegExp(`^/api/projects/${ID}/screens$`), ({ db, params }) => screens.screensView(db, params[0])],
+  ['GET', new RegExp(`^/api/projects/${ID}/screens/capture-handoff\\.md$`), ({ db, params }) => file('capture-screens-handoff.md', 'text/markdown', screens.captureHandoff(db, params[0]))],
+  ['GET', new RegExp(`^/api/program/nodes/${ID}/candidates$`), ({ db, params }) => program.fileCandidates(db, params[0])],
   ['POST', new RegExp(`^/api/projects/${ID}/program/analyse$`), ({ db, params, body }) => planner.recommend(db, params[0], Array.isArray((body as any)?.keys) ? (body as any).keys.filter((k: unknown) => typeof k === 'string').slice(0, 200) : [])],
   ['GET', new RegExp(`^/api/projects/${ID}/proposals$`), ({ db, params }) => planner.listProposals(db, params[0])],
   ['POST', new RegExp(`^/api/projects/${ID}/proposals$`), ({ db, params, body }) => planner.createProposal(db, params[0], ProposalInput.parse(body))],

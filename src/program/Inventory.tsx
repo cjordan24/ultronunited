@@ -37,7 +37,7 @@ export function InventoryPanel({ route, onClose }: { route: ProgramRoute; onClos
             <label className="tick"><input type="checkbox" checked={program.selected.includes(n.key)} onChange={() => program.toggle(n.key)} aria-label={`Tick ${moduleName(n)}`} /></label>
             <a href={href('program', view, n.id)} aria-current={n.id === route.id ? 'true' : undefined}>
               <span>{moduleName(n)}</span>
-              <small>{KIND_LABEL[n.kind]} · {STATUS_LABEL[n.status]}{n.present ? '' : ' · not found'}{n.kind !== 'module' && n.files[0] ? ` · ${n.files[0].split('/').slice(-2).join('/')}` : ''}</small>
+              <small>{n.region ? `Pin on ${n.region.screen}` : KIND_LABEL[n.kind]} · {STATUS_LABEL[n.status]}{n.present ? '' : ' · not found'}{n.kind !== 'module' && n.files[0] ? ` · ${n.files[0].split('/').slice(-2).join('/')}` : ''}</small>
             </a>
           </li>
         ))}

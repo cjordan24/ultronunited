@@ -1,0 +1,118 @@
+{
+  "repo": "/Users/chrisjordan/Desktop/Codestar/Lodestar-Worktrees/lodestar-equipment",
+  "folder": "audits/phase42/screenshots/after",
+  "screen": "42-11-vision-camplot-desktop",
+  "head": "d067fea1be7ad412605f98f767f20a945caab27c\n",
+  "results": [
+    {
+      "name": "before anything is collected the screens view says so and offers to collect",
+      "ok": true,
+      "detail": "No screen pictures yet. A session in Lodestar (Phase 42) makes them in audits/phase42/scre"
+    },
+    {
+      "name": "the way from a picture to a change is shown as six steps",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "first run: the document does not scroll",
+      "ok": true,
+      "detail": "{\"h\":0,\"w\":0}"
+    },
+    {
+      "name": "the pictures were collected, one screen each",
+      "ok": true,
+      "detail": "11 screens"
+    },
+    {
+      "name": "the age of the pictures is not guessed when no commit is stated",
+      "ok": true,
+      "detail": "The capture file names no commit, so nothing can be counted."
+    },
+    {
+      "name": "the picture is shown at its own proportions",
+      "ok": true,
+      "detail": "1440x900"
+    },
+    {
+      "name": "screens view: the document does not scroll",
+      "ok": true,
+      "detail": "{\"h\":0,\"w\":0}"
+    },
+    {
+      "name": "the drag made a pin: a screen item on that picture, untested, and the user's",
+      "ok": true,
+      "detail": "{\"screen\":\"42-11-vision-camplot-desktop\",\"x\":0.447,\"y\":0.352,\"w\":0.127,\"h\":0.047}"
+    },
+    {
+      "name": "the pin lies where it was drawn",
+      "ok": true,
+      "detail": "{\"screen\":\"42-11-vision-camplot-desktop\",\"x\":0.447,\"y\":0.352,\"w\":0.127,\"h\":0.047}"
+    },
+    {
+      "name": "the sheet shows the pinned area cut from the picture",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "candidate files are offered from the pin's own words, each with its reason",
+      "ok": true,
+      "detail": "src/workspaces/image-intake.js, src/workspaces/vision.js, src/zen/garden/workspace.js"
+    },
+    {
+      "name": "Camplot source is among the candidates",
+      "ok": true,
+      "detail": "src/workspaces/image-intake.js, src/workspaces/vision.js, src/zen/garden/workspace.js, src/workspaces/camplot-export-ui.js, src/studio/vision/camplot-files.js, src/workspaces/model-intake.js"
+    },
+    {
+      "name": "workflow: the document does not scroll",
+      "ok": true,
+      "detail": "{\"h\":0,\"w\":0}"
+    },
+    {
+      "name": "the handoff says where on the screen the change is, and which picture to look at",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the handoff holds the wanted change in the user's words",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the handoff stays inside the chosen files and names tests",
+      "ok": true,
+      "detail": "35 lines"
+    },
+    {
+      "name": "approve: the document does not scroll",
+      "ok": true,
+      "detail": "{\"h\":0,\"w\":0}"
+    },
+    {
+      "name": "the capture handoff names the folder, forbids source edits and lists candidate screens",
+      "ok": true,
+      "detail": "87 lines"
+    },
+    {
+      "name": "nothing was approved or started by the walk-through",
+      "ok": true,
+      "detail": "0 missions"
+    },
+    {
+      "name": "1024x700: the document does not scroll",
+      "ok": true,
+      "detail": "{\"h\":0,\"w\":0}"
+    },
+    {
+      "name": "phone: the document does not scroll",
+      "ok": true,
+      "detail": "{\"h\":0,\"w\":0}"
+    },
+    {
+      "name": "the program's repository is unchanged: same commit, same status",
+      "ok": true,
+      "detail": "d067fea"
+    }
+  ]
+}

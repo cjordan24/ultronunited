@@ -1,6 +1,6 @@
 // The program view's pure layer: which modules the orb shows and where, how the tree and the flowcharts are laid out, and how the
 // inventory is searched. Deterministic: the same graph always gives the same picture, and nothing here calls a model or reads a repository.
-import type { ProgramGraph, ProgramNode, WorkflowPlan } from '../../shared/schemas.ts';
+import type { ProgramGraph, ProgramNode, Proposal, ScreensView, WorkflowPlan } from '../../shared/schemas.ts';
 import type { FieldKey, OrbLink, OrbNode, Topology } from '../orb/topology.ts';
 
 export const CORE = 'program:core';
@@ -133,4 +133,35 @@ export function workflowFlow(plan: WorkflowPlan): Flow<WorkflowPlan['tasks'][num
   const at = new Map(cells.map((p, i) => [p.item.id, i]));
   const links = plan.tasks.flatMap((t) => t.waitsFor.filter((w) => at.has(w)).map((w) => ({ from: at.get(w)!, to: at.get(t.id)! })));
   return { cells, cols: Math.max(1, plan.levels.length), rows: Math.max(1, ...rowIn.values()), links };
+}
+
+// ---------- Screens ----------
+export const screenId = (name: string) => `~${name}`;
+export const pinsOn = (graph: ProgramGraph, name: string) => graph.nodes.filter((n) => n.region?.screen === name && n.present);
+
+// The screen the address means: one named with a ~, the screen a pin is on, else the first screen that has a stored picture.
+export function screenOf(id: string, graph: ProgramGraph | null, screens: ScreensView | null): string {
+  if (id.startsWith('~')) return id.slice(1);
+  const pin = graph?.nodes.find((n) => n.id === id && n.region);
+  if (pin) return pin.region!.screen;
+  return (screens?.screens.find((s) => s.latest) ?? screens?.screens[0])?.name ?? '';
+}
+
+export type StepKey = 'capture' | 'collect' | 'pin' | 'propose' | 'approve' | 'launch';
+export interface Step { key: StepKey; label: string; done: boolean }
+// Where the user is on the way from a picture to a change. Each step is done only by a stored fact, and the current one is the first that is not.
+export function screenSteps(graph: ProgramGraph | null, screens: ScreensView | null, proposals: Proposal[]): { steps: Step[]; current: StepKey } {
+  const pins = graph?.nodes.filter((n) => n.region) ?? [];
+  const keys = new Set(pins.map((n) => n.key));
+  const mine = proposals.filter((p) => p.status !== 'rejected' && p.targets.some((k) => keys.has(k)));
+  const stored = screens?.screens.some((s) => s.latest) ?? false;
+  const steps: Step[] = [
+    { key: 'capture', label: 'Capture', done: !!screens?.manifest || stored || (screens?.onDiskNotCollected ?? 0) > 0 },
+    { key: 'collect', label: 'Collect', done: stored && (screens?.onDiskNotCollected ?? 0) === 0 },
+    { key: 'pin', label: 'Pin', done: pins.length > 0 },
+    { key: 'propose', label: 'Propose', done: mine.length > 0 },
+    { key: 'approve', label: 'Approve', done: mine.some((p) => p.status === 'approved' || p.status === 'implemented') },
+    { key: 'launch', label: 'Launch', done: mine.some((p) => p.status === 'implemented') },
+  ];
+  return { steps, current: (steps.find((s) => !s.done) ?? steps[steps.length - 1]).key };
 }
