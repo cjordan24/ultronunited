@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AgentOrb, BotGrid } from '../AgentOrb.tsx';
 import { CATALOG, type Kind } from '../catalog.ts';
 import { kitFiles, kitNotes, setupPrompt, type Kit } from '../generate.ts';
 import { go, href, KIT_STEPS, type KitStep } from '../route.ts';
@@ -78,7 +79,18 @@ export function KitPanel({ id, step }: { id: string; step: KitStep }) {
       </>}>
       {step === 'brief' && <Brief key={id} kit={kit} patch={patch} />}
       {step === 'tools' && <Picker items={CATALOG.map((t) => ({ id: t.id, label: t.name, group: SHORT[t.kind] }))} chosen={kit.toolIds} onToggle={(v) => toggle('toolIds', v)} label="Tools" />}
-      {step === 'agents' && <Picker items={agents.map((a) => ({ id: a.id, label: a.title || a.id, group: null }))} chosen={kit.agentIds} onToggle={(v) => toggle('agentIds', v)} label="Agents" />}
+      {step === 'agents' && (
+        <BotGrid items={agents} label="Agents" className="picks" resetKey={id} tile={(a) => {
+          const on = kit.agentIds.includes(a.id);
+          return (
+            <button type="button" className="bot" aria-pressed={on} onClick={() => toggle('agentIds', a.id)}>
+              <AgentOrb agent={a} state={on ? 'selected' : 'available'} />
+              {on && <span className="bot-check" aria-hidden="true">✓</span>}
+              <span className="bot-name">{a.title || a.id}</span>
+            </button>
+          );
+        }} />
+      )}
       {step === 'export' && <ExportBody kit={kit} />}
     </Frame>
   );

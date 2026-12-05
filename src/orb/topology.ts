@@ -135,6 +135,50 @@ export const membersOf = (t: Topology, field: FieldKey) =>
 
 export const linksOf = (t: Topology, id: string) => t.links.filter((l) => l.from === id || l.to === id);
 
+// Miniature intelligences (Phase 7.2): the nine internal structures the cloud Bot Farm draws for an
+// agent. Chosen by fixed rules from the agent's own definition, never by a model call. The nine standard
+// agents have a fixed structure; a copy of one keeps it; any other agent takes the structure of the field
+// its wording weighs most in (`weigh`), with a keyword split inside a field. No wording at all gives the
+// first field's structure, so every agent always has one.
+export type OrbKind = 'nucleus' | 'hex' | 'symmetry' | 'framework' | 'scan' | 'aperture' | 'segments' | 'converge' | 'spiral';
+
+// Red, gold and black only: each structure has its own step between champagne and crimson.
+export const ORB_LOOK: Record<OrbKind, { rgb: [number, number, number]; label: string }> = {
+  nucleus: { rgb: [255, 200, 87], label: 'Nucleus with orbital pathways' },
+  hex: { rgb: [255, 104, 116], label: 'Nested hexagons' },
+  symmetry: { rgb: [232, 44, 62], label: 'Symmetrical pattern' },
+  framework: { rgb: [198, 138, 78], label: 'Geometric framework' },
+  scan: { rgb: [255, 140, 48], label: 'Scanning rings' },
+  aperture: { rgb: [250, 232, 190], label: 'Aperture and filaments' },
+  segments: { rgb: [255, 200, 87], label: 'Segmented rings' },
+  converge: { rgb: [232, 44, 62], label: 'Converging pathways' },
+  spiral: { rgb: [198, 138, 78], label: 'Layered spirals' },
+};
+
+const STANDARD_KINDS: Record<string, OrbKind> = {
+  'project-manager': 'nucleus', 'scope-controller': 'hex', 'ui-ux-director': 'symmetry', 'software-architect': 'framework',
+  'regression-controller': 'scan', 'visual-documentation': 'aperture', 'resource-controller': 'segments',
+  'integration-release-manager': 'converge', 'project-historian': 'spiral',
+};
+
+const hits = (re: RegExp, text: string) => (text.match(re) ?? []).length;
+
+export function orbKindOf(agent: AgentDefinition): OrbKind {
+  const standard = Object.keys(STANDARD_KINDS).find((id) => agent.id === id || agent.id.startsWith(`${id}-`));
+  if (standard) return STANDARD_KINDS[standard];
+  const text = `${agent.title} ${agentText(agent)}`;
+  const w = weigh(text);
+  const top = FIELDS.reduce((best, f) => (w[f.key] > w[best.key] ? f : best), FIELDS[0]).key;
+  switch (top) {
+    case 'build': return hits(/\b(ui|ux|design\w*|layouts?|screens?|interaction|visual\w*|user-facing)\b/gi, text) > hits(/\b(architectur\w+|modules?|structur\w+|schema|conventions?)\b/gi, text) ? 'symmetry' : 'framework';
+    case 'verify': return hits(/\b(screenshots?|captur\w+|viewports?|visual\w*)\b/gi, text) > 0 ? 'aperture' : 'scan';
+    case 'release': return 'converge';
+    case 'memory': return 'spiral';
+    case 'govern': return hits(/\b(budgets?|usage|thresholds?|cost\w*|resources?)\b/gi, text) > 0 ? 'segments' : 'hex';
+    default: return 'nucleus';
+  }
+}
+
 // A CSS background that blends a node's own field colours, so a shared agent is visibly multi-coloured.
 export function nodeColors(node: OrbNode): string[] {
   return node.fields.slice(0, 3).map((k) => `rgb(${fieldOf(k).rgb.join(' ')})`);

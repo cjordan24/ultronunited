@@ -1,0 +1,13 @@
+
+> mission-control-cloud@0.7.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United/cloud
+
+
+ Test Files  4 passed (4)
+      Tests  30 passed (30)
+   Start at  12:09:26
+   Duration  1.06s (tests 85%, import 8%, transform 5%, worker 2%)
+

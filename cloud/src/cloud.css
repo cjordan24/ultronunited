@@ -44,3 +44,69 @@ input[type='password'], input[type='search'], input:not([type]) { width: 100%; f
   .ws.cloud.open .ws-panel { max-height: none; }
   .stations button { font-size: 0.74rem; padding: 0.2rem 0.45rem; }
 }
+
+/* ---- Agent orbs (Phase 7.2): miniature intelligences in the Bot Farm, the inspector and the kit's Agents step.
+   One SVG per agent, CSS movement only. --a is the orb's own red/gold step; --orb is its diameter. ---- */
+.agent-orb { --a: 255 200 87; position: relative; display: block; flex: none; width: var(--orb, 84px); height: var(--orb, 84px); border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgb(var(--a) / 0.34), rgb(var(--a) / 0.09) 36%, #14060a 72%), #0b0305;
+  box-shadow: inset 0 0 0 1px rgb(var(--a) / 0.4), inset 0 -10px 18px rgb(0 0 0 / 0.55), 0 0 14px rgb(var(--a) / 0.16);
+  transition: box-shadow 0.25s, filter 0.25s, transform 0.25s; }
+.agent-orb svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.agent-orb .shell { fill: none; stroke: rgb(var(--a)); stroke-opacity: 0.55; stroke-width: 0.9; }
+.agent-orb .line { fill: none; stroke: rgb(var(--a)); stroke-opacity: 0.85; stroke-width: 1.15; stroke-linejoin: round; }
+.agent-orb .line.faint { stroke-opacity: 0.4; }
+.agent-orb .line.dash { stroke-dasharray: 3 4; }
+.agent-orb .line.fill, .agent-orb .petal { fill: rgb(var(--a) / 0.13); }
+.agent-orb .solid { fill: rgb(255 236 190); filter: drop-shadow(0 0 2px rgb(var(--a))); }
+.agent-orb .halo { fill: rgb(var(--a) / 0.28); }
+.agent-orb .sweep { fill: rgb(var(--a) / 0.34); }
+.agent-orb .edge { stroke-opacity: 1; stroke-width: 1.5; }
+.agent-orb .seg { fill: none; stroke: rgb(var(--a)); stroke-width: 4; stroke-opacity: 0.5; }
+.agent-orb .seg.wide { stroke-dasharray: 19 5; }
+.agent-orb .seg.mid { stroke-dasharray: 11 4; stroke-opacity: 0.65; }
+.agent-orb .seg.thin { stroke-dasharray: 6 3; stroke-width: 3; stroke-opacity: 0.8; }
+.agent-orb .seg.hot { stroke-dasharray: 34 192; stroke-opacity: 1; stroke-width: 4.6; }
+.agent-orb .flow { stroke-dasharray: 3 5; stroke-opacity: 0.9; animation: orb-flow 2.4s linear infinite; }
+
+.agent-orb .spin { animation: orb-spin 40s linear infinite; }
+.agent-orb .spin.r { animation-direction: reverse; }
+.agent-orb .s6 { animation-duration: 6s; } .agent-orb .s20 { animation-duration: 20s; } .agent-orb .s30 { animation-duration: 30s; }
+.agent-orb .s40 { animation-duration: 40s; } .agent-orb .s50 { animation-duration: 50s; } .agent-orb .s60 { animation-duration: 60s; } .agent-orb .s80 { animation-duration: 80s; }
+.agent-orb .breathe { animation: orb-breathe 5.5s ease-in-out infinite; }
+.agent-orb .blink { animation: orb-blink 3.2s ease-in-out infinite; }
+.agent-orb .blink.late { animation-delay: -1.6s; }
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@keyframes orb-breathe { 50% { transform: scale(1.07); } }
+@keyframes orb-blink { 50% { opacity: 0.25; } }
+@keyframes orb-flow { to { stroke-dashoffset: -16; } }
+
+/* Available: softly lit. Selected: a brighter glow, a ring and a mark (the mark is in the tile). */
+.agent-orb[data-state='off'] { filter: saturate(0.8) brightness(0.82); }
+.agent-orb[data-state='selected'] { filter: brightness(1.12); box-shadow: inset 0 0 0 1px rgb(var(--a) / 0.8), inset 0 -10px 18px rgb(0 0 0 / 0.45), 0 0 0 2px rgb(var(--a) / 0.9), 0 0 26px rgb(var(--a) / 0.6); }
+
+.bots-fit { margin: 0 0 0.3rem; }
+.bots { list-style: none; margin: 0 0 0.3rem; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.bots > li { min-width: 0; }
+.bot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; width: 100%; min-height: 44px; padding: 0.15rem 0.1rem 0.1rem; border: 0; border-radius: 18px;
+  background: none; color: var(--text); font: inherit; text-decoration: none; text-align: center; cursor: pointer; }
+.bot-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 0.76rem; line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; }
+.bot:hover .agent-orb, .bot:focus-visible .agent-orb { transform: scale(1.06); box-shadow: inset 0 0 0 1px rgb(var(--a) / 0.8), inset 0 -10px 18px rgb(0 0 0 / 0.5), 0 0 22px rgb(var(--a) / 0.5); }
+.bot:hover .bot-name, .bot[aria-pressed='true'] .bot-name { color: var(--accent); }
+.bot-check { position: absolute; top: 0; right: calc(50% - var(--orb, 84px) / 2 - 4px); width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--accent); color: var(--bg); font-size: 0.78rem; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 10px rgb(var(--a) / 0.7); }
+
+/* The inspector's larger version of the same orb, beside the agent's facts. */
+.agent-hero { display: flex; align-items: center; gap: 0.8rem; margin: 0 0 0.6rem; }
+.agent-hero .agent-orb { --orb: clamp(72px, 17dvh, 132px); }
+.agent-hero .facts { flex: 1; min-width: 0; margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-orb *, .agent-orb { animation: none !important; transition: none !important; }
+  .bot:hover .agent-orb, .bot:focus-visible .agent-orb { transform: none; }
+}
+.agent-hero .facts.compact { margin: 0; padding-top: 0; border-top: 0; grid-template-columns: max-content minmax(0, 1fr); gap: 0.2rem 0.7rem; }
+.agent-hero .facts.compact dd { text-align: left; }
+@media (max-width: 360px), (max-height: 600px) {
+  .agent-hero { gap: 0.6rem; margin-bottom: 0.4rem; }
+  .agent-hero .facts.compact { font-size: 0.78rem; gap: 0.1rem 0.5rem; }
+}

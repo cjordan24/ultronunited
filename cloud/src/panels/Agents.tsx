@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import type { AgentDefinition } from '../../../shared/schemas.ts';
+import { AgentOrb, BotGrid } from '../AgentOrb.tsx';
 import { agentMarkdown, agentProblems, blankAgent, CLAUDE_TOOLS, normaliseAgent } from '../generate.ts';
 import { go, href } from '../route.ts';
 import { download, isStandard, parseSaved, STANDARD_AGENTS } from '../store.ts';
 import { Badge, CopyButton, Lines, Text } from '../ui.tsx';
-import { Frame, usePager, useWorkspace } from '../workspace.tsx';
+import { Frame, useWorkspace } from '../workspace.tsx';
 
 const HUE = 'rgb(232 44 62)';
 const FARM = { to: ['agents'], label: 'Bot farm' };
@@ -15,7 +16,6 @@ export function AgentsPanel() {
   const [message, setMessage] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const list = agents.filter((a) => filter === 'all' || (filter === 'standard') === isStandard(a.id));
-  const { items, pager } = usePager(list, 6, filter);
 
   const importFile = async (file: File) => {
     try {
@@ -45,19 +45,13 @@ export function AgentsPanel() {
           <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{k === 'all' ? 'All' : k === 'standard' ? 'Standard' : 'Yours'}</button>
         ))}
       </div>
-      <ul className="rows" aria-label="Agents">
-        {items.map((a) => (
-          <li key={a.id}>
-            <a href={href('agent', a.id)}>
-              <span>{a.title || a.id}</span>
-              {!a.readOnly && <Badge tone="warn">edits</Badge>}
-              <small>{a.model}</small>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <BotGrid items={list} label="Agents" resetKey={filter} tile={(a) => (
+        <a className="bot" href={href('agent', a.id)} title={`${a.title || a.id} · ${a.model}${a.readOnly ? '' : ' · edits files'}`}>
+          <AgentOrb agent={a} />
+          <span className="bot-name">{a.title || a.id}</span>
+        </a>
+      )} />
       {list.length === 0 && <p className="muted">0</p>}
-      {pager}
     </Frame>
   );
 }
@@ -106,13 +100,16 @@ export function AgentPanel({ id, view }: { id: string; view: 'view' | 'edit' | '
           </div>
         </details>
       </>}>
+      <div className="agent-hero">
+        <AgentOrb agent={agent} />
+        <dl className="facts compact">
+          <dt>Name</dt><dd><code>{agent.id}</code></dd>
+          <dt>Model</dt><dd>{agent.model}</dd>
+          <dt>Tools</dt><dd>{agent.tools.join(', ')}</dd>
+          <dt>Files</dt><dd>{agent.readOnly ? 'Read-only' : <Badge tone="warn">Edits files</Badge>}</dd>
+        </dl>
+      </div>
       <p className="clamp">{agent.description}</p>
-      <dl className="facts compact">
-        <dt>Name</dt><dd><code>{agent.id}</code></dd>
-        <dt>Model</dt><dd>{agent.model}</dd>
-        <dt>Tools</dt><dd>{agent.tools.join(', ')}</dd>
-        <dt>Files</dt><dd>{agent.readOnly ? 'Read-only' : <Badge tone="warn">Edits files</Badge>}</dd>
-      </dl>
     </Frame>
   );
 }
