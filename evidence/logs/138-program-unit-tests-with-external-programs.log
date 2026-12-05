@@ -1,0 +1,27 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United
+
+ ❯ tests/unit/program.test.ts (23 tests | 1 failed) 2072ms
+   ❯ another program, and files exchanged with it (5)
+     × plans the contract first, then the code, with a test file named where this project keeps its tests 10ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/program.test.ts > another program, and files exchanged with it > plans the contract first, then the code, with a test file named where this project keeps its tests
+AssertionError: expected [ 'tests/unit/vision.test.ts', …(1) ] to include 'tests/unit/plottool.test.ts'
+ ❯ tests/unit/program.test.ts:368:24
+    366|     const last = tasks[tasks.length - 1];
+    367|     expect(last.title).toMatch(/round trip with a real exported sample…
+    368|     expect(last.files).toContain('tests/unit/plottool.test.ts'); // wh…
+       |                        ^
+    369|     expect(w.proposal.workflow.acceptance.join(' ')).toContain('shown …
+    370|     expect(w.proposal.workflow.tasks.every((t: any) => t.files.every((…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 29 passed (30)
+   Start at  22:41:00
+   Duration  3.27s (tests 66%, import 20%, transform 14%)
+

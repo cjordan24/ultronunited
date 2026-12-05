@@ -1,0 +1,55 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United
+
+ ❯ tests/unit/program.test.ts (18 tests | 2 failed) 1459ms
+   ❯ the scan (4)
+     × finds modules, functions, screens and services, from the source, and changes nothing in the repository 139ms
+   ❯ proposals stay apart from the program until they are approved (5)
+     × become an ordered workflow with files, protected behaviour, tests and acceptance criteria 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/program.test.ts > the scan > finds modules, functions, screens and services, from the source, and changes nothing in the repository
+AssertionError: expected [ Array(2) ] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+  [
+    "GET /api\\",
+    "POST /api/reports/:id",
+-   "GET /api/reports",
+  ]
+
+ ❯ tests/unit/program.test.ts:81:63
+     79|     // Controls and routes are read from the source, and an aria-label…
+     80|     expect((await node('ui:src/ui/Panel.tsx')).surface).toEqual(expect…
+     81|     expect((await node('service:src/api/routes.ts')).surface).toEqual(…
+       |                                                               ^
+     82|     // The file's own opening comment is the derived purpose, kept apa…
+     83|     expect(await node('ui:src/ui/Panel.tsx')).toMatchObject({ derivedP…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/program.test.ts > proposals stay apart from the program until they are approved > become an ordered workflow with files, protected behaviour, tests and acceptance criteria
+AssertionError: expected 'Choose one as the one that stays and …' to contain 'merge the behaviour of normalizeLabel…'
+
+Expected: "merge the behaviour of normalizeLabels into it"
+Received: "Choose one as the one that stays and merge the behaviour of  into it"
+
+ ❯ tests/unit/program.test.ts:212:30
+    210|     const w = p.workflow;
+    211|     expect(w.tasks.map((t: any) => t.id)).toEqual(['t1', 't2', 't3', '…
+    212|     expect(w.tasks[0].title).toContain('merge the behaviour of normali…
+       |                              ^
+    213|     expect(w.tasks[1].dependsOn).toEqual(['t1']);
+    214|     expect(w.tasks[3].title).toMatch(/^Add tests for/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 16 passed (18)
+   Start at  21:11:50
+   Duration  2.06s (tests 77%, import 16%, transform 7%)
+

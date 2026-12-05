@@ -8,7 +8,8 @@ export type Route =
   | { panel: 'mission'; id: string; view: string; arg: string }
   | { panel: 'field'; field: FieldKey; view: string; arg: string }
   | { panel: 'agent'; id: string }
-  | { panel: 'project'; view: string };
+  | { panel: 'project'; view: string }
+  | { panel: 'program'; view: string; id: string; step: string }; // view: orbs, tree or flow. id: a node, or in the flow a proposal
 
 const LEGACY: Record<string, string> = { 'prompt-lab': 'plan', 'agent-hq': 'build', 'mission-monitor': 'verify', history: 'memory', policies: 'govern' };
 
@@ -18,6 +19,7 @@ export function parse(hash = window.location.hash): Route {
   if (head in LEGACY) return { panel: 'field', field: LEGACY[head] as FieldKey, view: '', arg: '' };
   if (head === 'field' && FIELDS.some((f) => f.key === a)) return { panel: 'field', field: a as FieldKey, view: b, arg: c };
   if (head === 'agent' && a) return { panel: 'agent', id: a };
+  if (head === 'program') return { panel: 'program', view: ['tree', 'flow'].includes(a) ? a : 'orbs', id: b, step: c };
   if (head === 'mission' && a === 'new') return { panel: 'core', compose: true };
   if (head === 'mission' && a) return { panel: 'mission', id: a, view: b, arg: c };
   return { panel: 'core' };

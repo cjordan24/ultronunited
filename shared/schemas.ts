@@ -763,3 +763,148 @@ export interface UnitResult {
   // A trial merge of the branch into the checkout's current commit. It is computed without writing to the repository.
   trialMerge: { into: string; intoBranch: string | null; state: 'clean' | 'conflicts' | 'nothing-to-merge' | 'already-merged' | 'unknown'; conflicts: string[]; note: string };
 }
+
+// ====================== Program intelligence ======================
+// One model for the inventory, the visualisation and the workflow planner. A node is something in a
+// connected program (a module, a function, a screen, a service) or something the user plans to add.
+// What the scan found is kept apart from what the user wrote, and a proposed change is kept apart from
+// the program until the user approves it and the work is done and checked.
+export const NODE_KINDS = ['module', 'function', 'ui', 'service', 'external'] as const; // external: another program, which Mission Control cannot scan
+export type NodeKind = (typeof NODE_KINDS)[number];
+// verified = the user confirmed it with evidence, or a recorded run and test did; untested = found in the
+// source and nothing has checked it; planned = does not exist yet.
+export const NODE_STATUSES = ['verified', 'untested', 'planned'] as const;
+export type NodeStatus = (typeof NODE_STATUSES)[number];
+export const PRIORITIES = ['', 'low', 'medium', 'high'] as const;
+const lines500 = (max: number) => z.array(text(500).min(1)).max(max);
+// What an external program takes in and gives out, as far as anyone knows. `assumed` until a real exported file has been read and written back.
+export const ExchangeInterface = z.object({
+  direction: z.enum(['send', 'receive', 'both']), format: text(120).min(1), note: text(300).default(''), status: z.enum(['assumed', 'verified']).default('assumed'),
+}).strict();
+export type ExchangeInterface = z.infer<typeof ExchangeInterface>;
+
+// The editable sheet. Only the user's words are stored in these fields; what the scan derived is read-only.
+export const SheetPatch = z.object({
+  name: text(160).min(1), purpose: text(2000), desired: text(2000), priority: z.enum(PRIORITIES),
+  issues: lines500(30), improvements: lines500(30), files: lines500(50),
+  status: z.enum(NODE_STATUSES), evidence: text(500), link: text(500), interfaces: z.array(ExchangeInterface).max(20),
+}).partial().strict();
+export const NodeInput = z.object({
+  name: text(160).min(1), kind: z.enum(NODE_KINDS).default('function'), module: text(300).default(''),
+  files: lines500(50).default([]), purpose: text(2000).default(''), desired: text(2000).default(''), priority: z.enum(PRIORITIES).default(''),
+  link: text(500).default(''), interfaces: z.array(ExchangeInterface).max(20).default([]),
+}).strict();
+
+export interface ProgramNode {
+  id: string;
+  projectId: string;
+  key: string; // stable address: module:<folder>, fn:<file>#<name>, ui:<file>, service:<file>, or planned:<id>
+  kind: NodeKind;
+  name: string;
+  module: string; // key of the module it belongs to; '' for a module
+  files: string[];
+  surface: string[]; // UI controls, routes or exported names, found by pattern in the source
+  origin: 'scan' | 'user';
+  present: boolean; // false once the source it came from is gone
+  status: NodeStatus;
+  evidence: string; // why it is verified; empty otherwise
+  verifiedAt: string | null;
+  derivedPurpose: string; // the source's own leading comment, read by the scan
+  purpose: string; // the user's words
+  desired: string;
+  priority: (typeof PRIORITIES)[number];
+  issues: { text: string; source: 'user' | 'record' }[]; // 'record' = a known-bug record that names this node's file
+  improvements: string[];
+  link: string; // where an external program lives; empty otherwise
+  interfaces: ExchangeInterface[]; // external programs only
+  tests: { file: string; by: 'import' | 'name' }[]; // test files that import this node's files, or share their name
+  dependsOn: string[]; // a module: the modules it imports from. Anything else: the files its files import
+  usedBy: string[]; // the same, the other way round
+  lines: number;
+  updatedAt: string;
+}
+export interface ProgramGraph {
+  projectId: string;
+  scannedAt: string | null;
+  head: string | null;
+  files: number;
+  truncated: boolean;
+  nodes: ProgramNode[];
+  edges: { from: string; to: string; weight: number; evidence: string }[]; // module to module, from real imports
+}
+export interface RefreshResult { read: number; reused: number; added: number; changed: number; removed: number; total: number; truncated: boolean; changedFiles: string[] }
+
+export interface Recommendation {
+  id: string; // stable for the same rule and targets, so one is never proposed twice
+  category: 'redundant' | 'architecture' | 'ui-clutter' | 'workflow' | 'unused';
+  title: string;
+  rule: string; // the fixed rule that produced it
+  evidence: string;
+  targetKeys: string[];
+  suggested: (typeof PROPOSAL_KINDS)[number];
+}
+
+export const PROPOSAL_KINDS = ['add', 'remove', 'replace', 'consolidate', 'improve', 'connect'] as const; // connect: exchange files with an external program
+export type ProposalKind = (typeof PROPOSAL_KINDS)[number];
+export const PROPOSAL_STATUSES = ['draft', 'planned', 'approved', 'implemented', 'rejected'] as const;
+export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
+
+export const WorkflowTask = z.object({
+  id: z.string().regex(/^t\d{1,3}$/), title: text(300).min(1), files: lines500(30), dependsOn: z.array(z.string().regex(/^t\d{1,3}$/)).max(20),
+}).strict();
+export const Workflow = z.object({
+  tasks: z.array(WorkflowTask).max(30),
+  protectedFunctionality: lines500(30), exclusions: lines500(30), acceptance: lines500(20),
+  tests: z.array(z.object({ command: text(200), files: lines500(20), reason: text(400) }).strict()).max(10),
+}).strict();
+export type Workflow = z.infer<typeof Workflow>;
+
+export const ProposalInput = z.object({
+  kind: z.enum(PROPOSAL_KINDS), title: text(200).min(1), rationale: text(2000).default(''), targets: z.array(z.string().min(1)).max(30).default([]),
+  files: lines500(50).default([]), newName: text(160).default(''), priority: z.enum(PRIORITIES).default(''),
+  origin: z.enum(['user', 'mission-control']).default('user'), evidence: lines500(10).default([]), basis: text(80).default(''),
+}).strict();
+// Written out rather than derived from the input: a default inside a partial would reset a field the patch does not mention.
+export const ProposalPatch = z.object({
+  kind: z.enum(PROPOSAL_KINDS), title: text(200).min(1), rationale: text(2000), targets: z.array(z.string().min(1)).max(30), files: lines500(50), newName: text(160),
+  priority: z.enum(PRIORITIES), workflow: Workflow, rejected: z.boolean(),
+}).partial().strict();
+export const ApproveInput = z.object({ approved: z.literal(true, { error: 'Approve the workflow to create the mission.' }) }).strict();
+
+export interface Proposal {
+  id: string;
+  projectId: string;
+  kind: ProposalKind;
+  title: string;
+  rationale: string;
+  targets: string[]; // node keys
+  files: string[];
+  newName: string;
+  priority: (typeof PRIORITIES)[number];
+  status: ProposalStatus;
+  origin: 'user' | 'mission-control';
+  evidence: string[];
+  basis: string;
+  workflow: Workflow | null;
+  assignmentId: string | null; // the mission created on approval
+  approvedAt: string | null;
+  outcome: Outcome | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface Outcome { checkedAt: string; verified: boolean; merged: boolean; evidence: string[]; missing: string[]; changedFiles: string[] }
+
+export interface PlannedTask extends z.infer<typeof WorkflowTask> {
+  agent: { id: string; title: string; kind: 'specialist' | 'permanent' | 'main' };
+  level: number; // 0 can start at once; tasks on the same level may run in parallel unless they share files
+  waitsFor: string[]; // task ids: the ones it depends on, and earlier ones that edit the same files
+}
+export interface WorkflowPlan {
+  proposalId: string;
+  tasks: PlannedTask[];
+  levels: string[][];
+  team: { agentId: string; title: string; kind: 'specialist' | 'permanent'; edits: boolean; reason: string; tasks: string[]; files: string[] }[]; // edits: it changes files; otherwise it reviews and supervises
+  declined: Team['declined'];
+  profile: (typeof RESOURCE_PROFILES)[number];
+  warnings: string[];
+}

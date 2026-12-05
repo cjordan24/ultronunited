@@ -1,0 +1,16 @@
+PASS  the scan found modules, screens, services and functions  (Found in source 37 modules · 26 screens · 6 services · 1044 functions Status 0 verified · 1076 untested · 0 planned Last check 296 read, 0 reused · Dec 4, 2026, 10:43 PM · 4cfa07b)
+PASS  orbs view: the document does not scroll  ({"h":0,"w":0})
+PASS  the sheet shows the source's own words for its purpose
+PASS  tree view: the document does not scroll  ({"h":0,"w":0})
+PASS  another program is recorded as external, not scanned, with its interfaces marked assumed  (5 of 5 not confirmed from a real file.)
+PASS  four items are ticked
+PASS  the workflow has tasks  (7 tasks)
+PASS  workflow flowchart: the document does not scroll  ({"h":0,"w":0})
+PASS  a team is recommended from the tasks  (DOES THE WORK · 3 Test Writer 1 task matches the Test Writer template and no permanent agent edits files. specialist · t7 Frontend Implementer 1 task matches th)
+PASS  the prompt is concise and names the tasks, tests and limits  (62 lines)
+PASS  approving created exactly one mission and started nothing
+PASS  the outcome check reports what is missing instead of marking anything verified
+PASS  a handoff was written from the mission
+PASS  the exchange handoff says what is unknown and asks for no credential  (115 lines)
+PASS  phone orbs: the document does not scroll  ({"h":0,"w":0})
+PASS  the repository was not changed: same HEAD and the same git status

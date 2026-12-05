@@ -1,0 +1,55 @@
+
+Running 58 tests using 1 worker
+
+(node:6244) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [flow] › tests/e2e/flow.spec.ts:39:1 › one workspace: the six former areas resolve to inspectors, and the ledger states what is implemented (982ms)
+  ✓   2 [flow] › tests/e2e/flow.spec.ts:60:1 › Mission Monitor shows no fabricated activity (842ms)
+  ✓   3 [flow] › tests/e2e/flow.spec.ts:86:1 › register a project, edit it, and reopen it after a reload (1.6s)
+  ✓   4 [flow] › tests/e2e/flow.spec.ts:119:1 › view and edit global and project-specific policies (1.8s)
+  ✓   5 [flow] › tests/e2e/flow.spec.ts:158:1 › inspect and export permanent agents (766ms)
+  ✓   6 [flow] › tests/e2e/flow.spec.ts:177:1 › enter a prompt, structure it, and export the assignment with the original preserved (1.4s)
+  ✓   7 [flow] › tests/e2e/flow.spec.ts:217:1 › create a handoff from the template and export it (1.6s)
+  ✓   8 [flow] › tests/e2e/flow.spec.ts:247:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (1.7s)
+  ✓   9 [flow] › tests/e2e/flow.spec.ts:285:1 › raise, approve, and decline scope-change requests, with each outcome in the export (1.6s)
+  ✓  10 [flow] › tests/e2e/flow.spec.ts:315:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (1.3s)
+  ✓  11 [flow] › tests/e2e/flow.spec.ts:354:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (1.5s)
+(node:6397) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  12 [orb] › tests/e2e/orb.spec.ts:49:1 › the orb is the landing view: six fields, nine agents, a core, and one click to each destination (1.8s)
+  ✓  13 [orb] › tests/e2e/orb.spec.ts:80:1 › a field opens into its agents; a shared agent is one definition in every field; back and home work (1.4s)
+  ✓  14 [orb] › tests/e2e/orb.spec.ts:126:1 › keyboard and search reach everything; dialogs close with Escape (1.4s)
+  ✓  15 [orb] › tests/e2e/orb.spec.ts:176:1 › an agent is canonical across views: the edit made earlier shows on the orb, and supervisors still cannot get Edit or Write (623ms)
+  ✘  16 [orb] › tests/e2e/orb.spec.ts:190:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export (1.9s)
+  -  17 [orb] › tests/e2e/orb.spec.ts:321:1 › a pending scope decision surfaces at the core and is final once made
+  -  18 [orb] › tests/e2e/orb.spec.ts:350:1 › switching project never mixes missions
+  -  19 [orb] › tests/e2e/orb.spec.ts:383:1 › Verify, Memory and Govern show stored records only, with nothing presented as execution
+  -  20 [orb] › tests/e2e/orb.spec.ts:429:1 › the orb stays usable with motion off and with no canvas at all
+  -  21 [orb] › tests/e2e/orb.spec.ts:457:3 › phone › portrait: touch targets, the orb draws back for an inspector, and every destination stays reachable
+  -  22 [orb] › tests/e2e/orb.spec.ts:492:3 › phone › landscape: the orb and the mission review fit without sideways scrolling
+  -  23 [orb] › tests/e2e/orb.spec.ts:511:1 › enforcement: preview, install, a blocked edit becomes a scope decision, test runs are recorded, uninstall restores the repository
+  -  24 [orb] › tests/e2e/orb.spec.ts:616:1 › measured: idle frame rate and page weight of the overview (recorded, not a target)
+
+
+  1) [orb] › tests/e2e/orb.spec.ts:190:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+      273 |   await everyPage(page, 'team page', async () => { seen.push(...await members.getByRole('listitem').allInnerTexts()); });
+      274 |   expect(seen.filter((t) => /Temporary/.test(t))).toEqual([expect.stringMatching(/^Frontend Implementer\s+Temporary · from a template\s+1 task matches/)]);
+    > 275 |   expect(seen.some((t) => /^Visual Documentation Agent\s+Permanent/.test(t))).toBe(true);
+          |                                                                               ^
+      276 |   await team.getByText('Specialists not created · 1').click();
+      277 |   await expect(team.getByRole('list', { name: 'Specialists not created' })).toContainText('Screenshot Capturer: "Capture screenshots of the settings page" is already a responsibility of the Visual Documentation Agent');
+      278 |   await expect(team).toContainText('1 of at most 3 temporary · 0 uncovered');
+        at /Users/chrisjordan/Desktop/Ultron United/tests/e2e/orb.spec.ts:275:79
+
+    Error Context: test-results/orb-mission-flow-from-the--592ba-cept-or-decline-team-export-orb/error-context.md
+
+  1 failed
+    [orb] › tests/e2e/orb.spec.ts:190:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export 
+  42 did not run
+  15 passed (25.7s)

@@ -1,7 +1,7 @@
 // The honest capability ledger. The UI renders this verbatim so that nothing planned
 // is ever presented as working. Update it in the same commit that ships a capability.
 
-export type ModuleKey = 'projects' | 'prompt-lab' | 'agent-hq' | 'mission-monitor' | 'history' | 'policies';
+export type ModuleKey = 'projects' | 'prompt-lab' | 'agent-hq' | 'mission-monitor' | 'history' | 'policies' | 'program';
 
 export interface Feature {
   module: ModuleKey;
@@ -17,6 +17,7 @@ export const MODULES: { key: ModuleKey; label: string; summary: string }[] = [
   { key: 'mission-monitor', label: 'Mission Monitor', summary: 'Sessions and orchestrated runs Mission Control launched, what each reported and cost, what hooks blocked, and where each mission stands.' },
   { key: 'history', label: 'History', summary: 'Git history, the long-term record, collected screenshots and handoffs.' },
   { key: 'policies', label: 'Rules & Policies', summary: 'The standing constitution, project rules, and resource profiles.' },
+  { key: 'program', label: 'Program map', summary: 'What a connected program is made of, what to change in it, and the agents to change it, planned before anything is edited.' },
 ];
 
 export const ROADMAP: { phase: Feature['phase']; title: string }[] = [
@@ -85,6 +86,19 @@ export const FEATURES: Feature[] = [
   f('policies', 3, 'Deterministic enforcement through Claude Code hooks'),
   f('policies', 5, 'Budget and approval-threshold enforcement by the execution supervisor'),
 ];
+
+// The program map (planner) was added after the six phases, by its own brief, so it is part of the sixth.
+FEATURES.push(
+  f('program', 6, 'Incremental read-only scan of a connected repository into modules, functions, screens and services, from its imports, exports, routes and labelled controls'),
+  f('program', 6, 'Refresh by file fingerprint: only files that changed are read again, and the user\'s sheets and a verified status are kept or reset honestly'),
+  f('program', 6, 'Searchable inventory with editable sheets: purpose, files, controls, dependencies, issues, improvements, desired change and priority'),
+  f('program', 6, 'Orb, branching tree and flowcharts of the program, drawn from real imports and labelled as read from the source'),
+  f('program', 6, 'Rule-based recommendations (duplicates, import cycles, layering, large files, crowded screens, repeated requests), each a candidate with its evidence'),
+  f('program', 6, 'Proposals (add, remove, replace, consolidate, improve) kept apart from the program until approved'),
+  f('program', 6, 'Editable implementation workflow: tasks, order, scope, targeted tests, acceptance criteria, recommended team from the factory, parallel and sequential steps'),
+  f('program', 6, 'Approval creates the mission, its handoff and a concise Claude Code prompt; nothing is launched'),
+  f('program', 6, 'Outcome check: the inventory changes only on a recorded completed run and passing test AND a real change in the project\'s folder'),
+);
 
 export const EXECUTION_STATES = [
   'Draft', 'Planned', 'Awaiting Approval', 'Running', 'Blocked', 'Verifying', 'Completed', 'Cancelled', 'Failed',

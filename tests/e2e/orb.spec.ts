@@ -146,7 +146,7 @@ test('keyboard and search reach everything; dialogs close with Escape', async ({
   await expect(page.getByRole('heading', { level: 1, name: 'Memory' })).toBeVisible();
 
   // The labelled alternative to the orb's own buttons carries every destination.
-  await expect(goTo(page).locator('option')).toHaveCount(1 + 6 + 9 + 1); // core, fields, agents, project
+  await expect(goTo(page).locator('option')).toHaveCount(1 + 6 + 9 + 1 + 1); // core, fields, agents, project, program map
   await goTo(page).selectOption({ label: 'Verify' });
   await expect(page).toHaveURL(/#\/field\/verify$/);
   await goTo(page).selectOption({ label: 'Project Historian' });
@@ -270,6 +270,8 @@ test('mission flow from the orb: prompt, pre-pass, review by explicit accept or 
   const team = page.getByTestId('team');
   const members = team.getByRole('list', { name: 'Team members' });
   const seen: string[] = [];
+  // Read the first page only once it has rendered. The address changes before the inspector does, and a read that lands in between sees no members, then pages past the first.
+  await expect(members.getByRole('listitem').first()).toBeVisible();
   await everyPage(page, 'team page', async () => { seen.push(...await members.getByRole('listitem').allInnerTexts()); });
   expect(seen.filter((t) => /Temporary/.test(t))).toEqual([expect.stringMatching(/^Frontend Implementer\s+Temporary · from a template\s+1 task matches/)]);
   expect(seen.some((t) => /^Visual Documentation Agent\s+Permanent/.test(t))).toBe(true);

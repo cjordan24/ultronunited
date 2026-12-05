@@ -46,6 +46,7 @@ export function CorePanel() {
             <a className="btn" href={href('field', 'plan', 'missions')}>All missions and their states</a>
             <a className="btn" href={href('agent', 'project-manager')}>Project Manager definition</a>
             <a className="btn" href={href('project')}>Project details</a>
+            <a className="btn" href={href('program')}>Program map and planner</a>
           </Menu>
         </>
       )}>

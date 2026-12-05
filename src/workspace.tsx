@@ -5,6 +5,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { Assignment, Project, Run, Session, Team } from '../shared/schemas.ts';
 import { FIELDS, type Topology } from './orb/topology.ts';
 import type { Agent } from './pages/AgentInspector.tsx';
+import type { ProgramState } from './program/useProgram.ts';
 import { go, href, type Route } from './route.ts';
 
 export interface Workspace {
@@ -19,6 +20,7 @@ export interface Workspace {
   topology: Topology;
   runs: Run[]; // stored runs and single sessions in scope, newest first
   sessions: Session[];
+  program: ProgramState; // the connected program's model, read while the program view is open
   reload: { projects: () => void; missions: () => void; agents: () => void; team: () => void; activity: () => void };
   selectProject: (id: string) => void;
   selectMission: (id: string) => void;
@@ -38,13 +40,14 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 // The labelled alternative to the orb's own buttons: every destination, in one compact control.
 function GoTo() {
   const { agents, route } = useWorkspace();
-  const value = route.panel === 'field' ? `field/${route.field}` : route.panel === 'agent' ? `agent/${route.id}` : route.panel === 'project' ? 'project' : route.panel === 'mission' ? 'field/plan' : '';
+  const value = route.panel === 'field' ? `field/${route.field}` : route.panel === 'agent' ? `agent/${route.id}` : route.panel === 'project' ? 'project' : route.panel === 'program' ? 'program' : route.panel === 'mission' ? 'field/plan' : '';
   return (
     <select className="goto" aria-label="Go to" value={value} onChange={(e) => go(...e.target.value.split('/'))}>
       <option value="">Core</option>
       <optgroup label="Fields">{FIELDS.map((f) => <option key={f.key} value={`field/${f.key}`}>{f.label}</option>)}</optgroup>
       <optgroup label="Agents">{agents.map((a) => <option key={a.id} value={`agent/${a.id}`}>{a.title}</option>)}</optgroup>
       <option value="project">Project</option>
+      <option value="program">Program</option>
     </select>
   );
 }
@@ -60,7 +63,7 @@ export function Frame({ title, eyebrow, label, back, foot, children, hue }: Fram
         {parent && <a className="btn back" href={href(...parent.to)} aria-label={`Back to ${parent.label}`}><span aria-hidden="true">←</span> {parent.label}</a>}
         <div className="inspector-title">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h1>{title}</h1>
+          <h1 title={title}>{title}</h1>
         </div>
         <GoTo />
       </header>

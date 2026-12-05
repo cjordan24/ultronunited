@@ -1,0 +1,27 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United
+
+ ❯ tests/unit/program-view.test.ts (7 tests | 1 failed) 27ms
+   ❯ the orb's picture of a program (3)
+     × is the same every time, and no two modules are closer than a 44px target needs 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/program-view.test.ts > the orb's picture of a program > is the same every time, and no two modules are closer than a 44px target needs
+AssertionError: expected 0.3233079734448525 to be greater than or equal to 0.33
+ ❯ tests/unit/program-view.test.ts:35:21
+     33|     let nearest = Infinity;
+     34|     for (let i = 0; i < ring.length; i++) for (let j = i + 1; j < ring…
+     35|     expect(nearest).toBeGreaterThanOrEqual(0.33);
+       |                     ^
+     36|     expect(Math.max(...ring.map((n) => Math.hypot(n.x, n.y)))).toBeLes…
+     37|     // Every link is a real import between two shown modules, and says…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  21:35:19
+   Duration  288ms (transform 58%, tests 23%, import 13%, worker 6%)
+

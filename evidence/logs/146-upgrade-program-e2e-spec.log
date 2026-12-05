@@ -1,0 +1,13 @@
+
+Running 5 tests using 1 worker
+
+(node:56679) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓  1 [program] › tests/e2e/program.spec.ts:27:1 › set up a repository and a project (400ms)
+  ✓  2 [program] › tests/e2e/program.spec.ts:40:1 › one orb and one inspector from the core through every program view; no navigation bar; old addresses still open (2.1s)
+  ✓  3 [program] › tests/e2e/program.spec.ts:80:1 › inspect, edit a sheet, and refresh by reading only what changed (2.5s)
+  ✓  4 [program] › tests/e2e/program.spec.ts:115:1 › propose, build the workflow, see the team, approve: nothing starts (3.3s)
+  ✓  5 [program] › tests/e2e/program.spec.ts:171:1 › the document never scrolls and every view is reachable at seven viewports (22.8s)
+
+  5 passed (34.0s)

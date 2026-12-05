@@ -1,0 +1,177 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United
+
+ ❯ tests/unit/program.test.ts (18 tests | 8 failed) 1102ms
+   ❯ the scan (4)
+     × finds modules, functions, screens and services, from the source, and changes nothing in the repository 121ms
+     × reads only what changed, and keeps the user's sheet through a refresh 90ms
+   ❯ recommendations (3)
+     × are candidates from fixed rules, each with its evidence 42ms
+     × look only at the selection when there is one 31ms
+   ❯ proposals stay apart from the program until they are approved (5)
+     × become an ordered workflow with files, protected behaviour, tests and acceptance criteria 2ms
+   ❯ approval creates the mission, and nothing before it does (2)
+     × needs an explicit approval in the request 4ms
+     × turns the workflow into a mission whose every item is the user's, with the concise prompt kept as written 7ms
+   ❯ the outcome (1)
+     × changes the inventory only on recorded evidence AND a real change in the project's folder 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 8 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/program.test.ts > the scan > finds modules, functions, screens and services, from the source, and changes nothing in the repository
+AssertionError: expected { read: 11, reused: +0, …(6) } to match object { read: 12, reused: +0, …(4) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "added": 12,
++   "added": 11,
+    "changed": 0,
+-   "read": 12,
++   "read": 11,
+    "removed": 0,
+    "reused": 0,
+    "truncated": false,
+  }
+
+ ❯ tests/unit/program.test.ts:73:15
+     71|     expect((await graph()).nodes).toEqual([]); // nothing until it is …
+     72|     const r = (await api('POST', `/api/projects/${pid}/program/refresh…
+     73|     expect(r).toMatchObject({ read: 12, reused: 0, added: 12, changed:…
+       |               ^
+     74|     const g = await graph();
+     75|     const kinds = (k: string) => g.nodes.filter((n: any) => n.kind ===…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/unit/program.test.ts > the scan > reads only what changed, and keeps the user's sheet through a refresh
+AssertionError: expected { read: +0, reused: 11, …(6) } to match object { read: +0, reused: 12, …(3) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "added": 0,
+    "changed": 0,
+    "read": 0,
+    "removed": 0,
+-   "reused": 12,
++   "reused": 11,
+  }
+
+ ❯ tests/unit/program.test.ts:99:78
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/unit/program.test.ts > recommendations > are candidates from fixed rules, each with its evidence
+AssertionError: expected 'src/core imports from src/api' to be 'src/shared imports from src/ui' // Object.is equality
+
+Expected: "src/shared imports from src/ui"
+Received: "src/core imports from src/api"
+
+ ❯ tests/unit/program.test.ts:155:45
+    153|     expect(rule('similar-name')).toHaveLength(1);
+    154|     expect(rule('import-cycle')[0]).toMatchObject({ category: 'archite…
+    155|     expect(rule('inverted-layer')[0].title).toBe('src/shared imports f…
+       |                                             ^
+    156|     expect(rule('repeated-control')[0]).toMatchObject({ category: 'ui-…
+    157|     expect(rule('crowded-screen')[0].title).toBe('Crowded shows 15 lab…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/unit/program.test.ts > recommendations > look only at the selection when there is one
+AssertionError: expected [ 'inverted-layer', …(2) ] to deeply equal [ 'crowded-screen' ]
+
+- Expected
++ Received
+
+  [
++   "inverted-layer",
+    "crowded-screen",
++   "no-importer",
+  ]
+
+ ❯ tests/unit/program.test.ts:165:42
+    163|   it('look only at the selection when there is one', async () => {
+    164|     const some = (await api('POST', `/api/projects/${pid}/program/anal…
+    165|     expect(some.map((r: any) => r.rule)).toEqual(['crowded-screen']);
+       |                                          ^
+    166|   });
+    167|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  tests/unit/program.test.ts > proposals stay apart from the program until they are approved > become an ordered workflow with files, protected behaviour, tests and acceptance criteria
+AssertionError: expected 'Choose one as the one that stays and …' to contain 'merge the behaviour of normalizeLabel…'
+
+Expected: "merge the behaviour of normalizeLabels into it"
+Received: "Choose one as the one that stays and merge the behaviour of  into it"
+
+ ❯ tests/unit/program.test.ts:208:30
+    206|     const w = p.workflow;
+    207|     expect(w.tasks.map((t: any) => t.id)).toEqual(['t1', 't2', 't3', '…
+    208|     expect(w.tasks[0].title).toContain('merge the behaviour of normali…
+       |                              ^
+    209|     expect(w.tasks[1].dependsOn).toEqual(['t1']);
+    210|     expect(w.tasks[3].title).toMatch(/^Add tests for/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  tests/unit/program.test.ts > approval creates the mission, and nothing before it does > needs an explicit approval in the request
+AssertionError: expected 400 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 400
+
+ ❯ tests/unit/program.test.ts:253:85
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  tests/unit/program.test.ts > approval creates the mission, and nothing before it does > turns the workflow into a mission whose every item is the user's, with the concise prompt kept as written
+AssertionError: expected undefined to match object { status: 'approved', …(1) }
+
+- Expected:
+{
+  "assignmentId": undefined,
+  "status": "approved",
+}
+
++ Received:
+undefined
+
+ ❯ tests/unit/program.test.ts:264:27
+    262|     const tree = hashTree(repo);
+    263|     const done = (await api('POST', `/api/proposals/${proposal.id}/app…
+    264|     expect(done.proposal).toMatchObject({ status: 'approved', assignme…
+       |                           ^
+    265|     const m = (await api('GET', `/api/assignments/${done.assignmentId}…
+    266|     expect(m.originalPrompt).toContain('# Replace the old vision with …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  tests/unit/program.test.ts > the outcome > changes the inventory only on recorded evidence AND a real change in the project's folder
+TypeError: Cannot read properties of undefined (reading 'id')
+ ❯ tests/unit/program.test.ts:295:57
+    293|     const p = (await api('GET', `/api/projects/${pid}/proposals`)).jso…
+    294|     // Nothing is recorded: the check says what is missing and changes…
+    295|     const none = (await api('POST', `/api/proposals/${p.id}/outcome`))…
+       |                                                         ^
+    296|     expect(none.status).toBe('approved');
+    297|     expect(none.outcome).toMatchObject({ verified: false, merged: fals…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  8 failed | 10 passed (18)
+   Start at  21:11:20
+   Duration  2.00s (tests 61%, transform 21%, import 18%)
+

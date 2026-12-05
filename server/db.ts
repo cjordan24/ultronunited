@@ -331,6 +331,104 @@ const MIGRATIONS: string[] = [
   CREATE UNIQUE INDEX sessions_one_running ON sessions(project_id, COALESCE(root, '')) WHERE status = 'Running';
   ALTER TABLE blocked_actions ADD COLUMN install_id TEXT;
   `,
+  // 8: Program intelligence. What the scan read from each source file (so a change re-reads only that file),
+  // the nodes built from it with the user's sheets beside them, and proposed changes kept apart from both.
+  `
+  CREATE TABLE program_files (
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,      -- size and modification time: a file is read again only when this changes
+    lines INTEGER NOT NULL,
+    parsed TEXT NOT NULL,           -- imports, exported symbols, controls, routes, calls and the leading comment
+    PRIMARY KEY (project_id, path)
+  );
+  CREATE TABLE program_meta (
+    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+    scanned_at TEXT NOT NULL,
+    head TEXT,
+    truncated INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE program_nodes (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('module','function','ui','service')),
+    name TEXT NOT NULL,
+    module TEXT NOT NULL DEFAULT '',
+    files TEXT NOT NULL DEFAULT '[]',
+    surface TEXT NOT NULL DEFAULT '[]',
+    origin TEXT NOT NULL CHECK (origin IN ('scan','user')),
+    present INTEGER NOT NULL DEFAULT 1,
+    lines INTEGER NOT NULL DEFAULT 0,
+    derived_purpose TEXT NOT NULL DEFAULT '',
+    -- Everything below is the user's, and a refresh never touches it.
+    purpose TEXT NOT NULL DEFAULT '',
+    desired TEXT NOT NULL DEFAULT '',
+    priority TEXT NOT NULL DEFAULT '',
+    issues TEXT NOT NULL DEFAULT '[]',
+    improvements TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'untested' CHECK (status IN ('verified','untested','planned')),
+    evidence TEXT NOT NULL DEFAULT '',
+    verified_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (project_id, key)
+  );
+  CREATE TABLE program_proposals (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('add','remove','replace','consolidate','improve')),
+    title TEXT NOT NULL,
+    rationale TEXT NOT NULL DEFAULT '',
+    targets TEXT NOT NULL DEFAULT '[]',
+    files TEXT NOT NULL DEFAULT '[]',
+    new_name TEXT NOT NULL DEFAULT '',
+    priority TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','planned','approved','implemented','rejected')),
+    origin TEXT NOT NULL CHECK (origin IN ('user','mission-control')),
+    evidence TEXT NOT NULL DEFAULT '[]',
+    basis TEXT NOT NULL DEFAULT '',
+    workflow TEXT,
+    assignment_id TEXT REFERENCES assignments(id) ON DELETE SET NULL,
+    approved_at TEXT,
+    baseline TEXT,                  -- fingerprints of the proposal's files when it was approved
+    outcome TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
+  // 9: Programs Mission Control cannot scan (external programs, with what they take in and give out), and a sixth kind of proposal.
+  // SQLite cannot widen a CHECK in place, so the proposals table is rebuilt with its rows.
+  `
+  ALTER TABLE program_nodes ADD COLUMN external INTEGER NOT NULL DEFAULT 0; -- stored with kind 'service'; read back as 'external'
+  ALTER TABLE program_nodes ADD COLUMN link TEXT NOT NULL DEFAULT '';
+  ALTER TABLE program_nodes ADD COLUMN interfaces TEXT NOT NULL DEFAULT '[]';
+  CREATE TABLE program_proposals_new (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('add','remove','replace','consolidate','improve','connect')),
+    title TEXT NOT NULL,
+    rationale TEXT NOT NULL DEFAULT '',
+    targets TEXT NOT NULL DEFAULT '[]',
+    files TEXT NOT NULL DEFAULT '[]',
+    new_name TEXT NOT NULL DEFAULT '',
+    priority TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','planned','approved','implemented','rejected')),
+    origin TEXT NOT NULL CHECK (origin IN ('user','mission-control')),
+    evidence TEXT NOT NULL DEFAULT '[]',
+    basis TEXT NOT NULL DEFAULT '',
+    workflow TEXT,
+    assignment_id TEXT REFERENCES assignments(id) ON DELETE SET NULL,
+    approved_at TEXT,
+    baseline TEXT,
+    outcome TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  INSERT INTO program_proposals_new SELECT * FROM program_proposals;
+  DROP TABLE program_proposals;
+  ALTER TABLE program_proposals_new RENAME TO program_proposals;
+  `,
 ];
 
 export function openDb(file: string): DB {

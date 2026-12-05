@@ -24,6 +24,7 @@ export default defineConfig({
     { name: 'sessions', testMatch: 'phase5.spec.ts', dependencies: ['history'], use: { viewport: { width: 1440, height: 900 } } },
     { name: 'runs', testMatch: 'phase6.spec.ts', dependencies: ['sessions'], use: { viewport: { width: 1440, height: 900 } } },
     { name: 'workspace', testMatch: 'phase6_1.spec.ts', dependencies: ['runs'], use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'program', testMatch: 'program.spec.ts', dependencies: ['workspace'], use: { viewport: { width: 1440, height: 900 } } },
     { name: 'desktop', testMatch: 'screenshots.spec.ts', dependencies: ['workspace'], use: { viewport: { width: 1440, height: 900 } } },
     { name: 'mobile', testMatch: 'screenshots.spec.ts', dependencies: ['workspace'], use: { ...devices['Pixel 7'] } },
     { name: 'landscape', testMatch: 'screenshots.spec.ts', dependencies: ['workspace'], use: { ...devices['Pixel 7 landscape'] } },

@@ -1,0 +1,44 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United
+
+ ❯ tests/unit/program.test.ts (18 tests | 18 skipped) 193ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/program.test.ts [ tests/unit/program.test.ts ]
+Error: The module '/Users/chrisjordan/Desktop/Ultron United/node_modules/better-sqlite3/build/Release/better_sqlite3.node'
+was compiled against a different Node.js version using
+NODE_MODULE_VERSION 147. This version of Node.js requires
+NODE_MODULE_VERSION 127. Please try re-compiling or re-installing
+the module (for instance, using `npm rebuild` or `npm install`).
+ ❯ bindings node_modules/bindings/bindings.js:112:48
+ ❯ new Database node_modules/better-sqlite3/lib/database.js:48:64
+ ❯ openDb server/db.ts:404:14
+    402| export function openDb(file: string): DB {
+    403|   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true …
+    404|   const db = new Database(file);
+       |              ^
+    405|   db.pragma('journal_mode = WAL');
+    406|   db.pragma('foreign_keys = ON');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/program.test.ts [ tests/unit/program.test.ts ]
+TypeError: Cannot read properties of undefined (reading 'server')
+ ❯ tests/unit/program.test.ts:63:32
+     61| });
+     62| afterAll(async () => {
+     63|   await new Promise((r) => app.server.close(r));
+       |                                ^
+     64|   app.db.close();
+     65|   rmSync(tmp, { recursive: true, force: true });
+ ❯ tests/unit/program.test.ts:63:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  18 skipped (18)
+   Start at  21:11:10
+   Duration  1.25s (transform 42%, import 39%, tests 19%, worker 1%)
+

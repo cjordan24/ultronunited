@@ -1,0 +1,15 @@
+PASS  the scan found modules, screens, services and functions  (Found in source 37 modules · 26 screens · 6 services · 1044 functions Status 0 verified · 1076 untested · 0 planned Last check 296 read, 0 reused · Dec 4, 2026, 9:51 PM · 4cfa07b)
+PASS  orbs view: the document does not scroll  ({"h":0,"w":0})
+PASS  the sheet shows the source's own words for its purpose
+PASS  tree view: the document does not scroll  ({"h":0,"w":0})
+PASS  a planned item is kept as planned
+PASS  four items are ticked
+PASS  the workflow has tasks  (5 tasks)
+PASS  workflow flowchart: the document does not scroll  ({"h":0,"w":0})
+PASS  a team is recommended from the tasks  (DOES THE WORK · 3 Test Writer 1 task matches the Test Writer template and no permanent agent edits files. specialist · t5 Frontend Implementer 1 task matches th)
+PASS  the prompt is concise and names the tasks, tests and limits  (49 lines)
+PASS  approving created exactly one mission and started nothing
+PASS  the outcome check reports what is missing instead of marking anything verified
+PASS  a handoff was written from the mission
+PASS  phone orbs: the document does not scroll  ({"h":0,"w":0})
+PASS  the repository was not changed: same HEAD and the same git status

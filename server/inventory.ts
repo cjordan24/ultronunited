@@ -54,14 +54,31 @@ export function deleteItem(db: DB, id: string) {
 }
 
 // ---------- The scan ----------
-const SOURCE = /\.(tsx?|jsx?|mjs|cjs)$/;
-const MAX_FILES = 1500;
-const MAX_BYTES = 300_000;
+export const SOURCE = /\.(tsx?|jsx?|mjs|cjs)$/;
+export const MAX_FILES = 1500;
+export const MAX_BYTES = 300_000;
 const RESOLVE = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '/index.ts', '/index.tsx', '/index.js', '/index.jsx'];
 // Files nothing imports by design: tests, configuration, type declarations, scripts run by name, stories.
-const ENTRY_LIKE = /(\.(test|spec|stories|config|d)\.[a-z]+$)|(^|\/)(scripts?|bin|tests?|e2e|__tests__|migrations?)\//;
+export const ENTRY_LIKE = /(\.(test|spec|stories|config|d)\.[a-z]+$)|(^|\/)(scripts?|bin|tests?|e2e|__tests__|migrations?)\//;
 // Names that only say where a file sits in a folder, so two of them matching means nothing.
-const COMMON_NAMES = new Set(['index', 'types', 'utils', 'util', 'helpers', 'constants', 'config', 'main', 'app', 'styles', 'page', 'layout', 'route', 'schema', 'schemas', 'test', 'setup']);
+export const COMMON_NAMES = new Set(['index', 'types', 'utils', 'util', 'helpers', 'constants', 'config', 'main', 'app', 'styles', 'page', 'layout', 'route', 'schema', 'schemas', 'test', 'setup']);
+
+// Relative import specifiers in the common forms: from './x', import('./x'), require('./x').
+export const relativeImports = (src: string): string[] =>
+  [...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => m[1]);
+
+// Which scanned files a file's relative imports point at: as written, with each usual extension, as a folder index,
+// and ".js" standing for a TypeScript file.
+export function importTargets(from: string, specifiers: string[], known: { has(path: string): boolean }): string[] {
+  const out: string[] = [];
+  for (const spec of specifiers) {
+    const target = posix.normalize(posix.join(dirname(from).split('\\').join('/'), spec));
+    const tries = [...RESOLVE.map((ext) => target + ext), target.replace(/\.(js|mjs|cjs)$/, '.ts'), target.replace(/\.jsx?$/, '.tsx')];
+    const hit = tries.find((p) => known.has(p));
+    if (hit) out.push(hit);
+  }
+  return out;
+}
 
 export function scanInventory(db: DB, projectId: string): InventoryScan {
   const project = store.getProject(db, projectId);
@@ -123,15 +140,7 @@ export function scanInventory(db: DB, projectId: string): InventoryScan {
 
   // ----- Obsolete candidates: source files no other scanned file imports -----
   const imported = new Set<string>();
-  for (const [f, src] of text) {
-    for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) {
-      const target = posix.normalize(posix.join(dirname(f).split('\\').join('/'), m[1]));
-      // As written, with each usual extension, as a folder index, and ".js" standing for a TypeScript file.
-      const tries = [...RESOLVE.map((ext) => target + ext), target.replace(/\.(js|mjs|cjs)$/, '.ts'), target.replace(/\.jsx?$/, '.tsx')];
-      const hit = tries.find((p) => known.has(p));
-      if (hit) imported.add(hit);
-    }
-  }
+  for (const [f, src] of text) for (const hit of importTargets(f, relativeImports(src), known)) imported.add(hit);
   // Files named by something other than an import: package.json fields and scripts, and HTML pages.
   let named = '';
   for (const f of ['package.json', ...tracked.filter((t) => /\.html?$/.test(t)).slice(0, 20)]) {

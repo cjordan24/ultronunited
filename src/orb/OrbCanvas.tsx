@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { FIELDS, type FieldKey, type Topology } from './topology.ts';
 
 export interface OrbView { x: number; y: number; zoom: number }
-interface Props { topology: Topology; focus: FieldKey | null; active: string | null; view: OrbView; still: boolean }
+interface Props { topology: Topology; focus: FieldKey | null; active: string | null; view: OrbView; still: boolean; markers?: boolean } // markers: the six field marks on the rim, drawn only where their labels are
 
 export const ORB_RADIUS = 0.4; // orb radius as a share of the stage's shorter side
 
@@ -45,10 +45,10 @@ function colorAt(x: number, y: number, level: Record<FieldKey, number>): [number
   return [r / total, g / total, b / total];
 }
 
-export function OrbCanvas({ topology, focus, active, view, still }: Props) {
+export function OrbCanvas({ topology, focus, active, view, still, markers = true }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const props = useRef({ topology, focus, active, view, still });
-  props.current = { topology, focus, active, view, still };
+  const props = useRef({ topology, focus, active, view, still, markers });
+  props.current = { topology, focus, active, view, still, markers };
   const redraw = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -159,7 +159,7 @@ export function OrbCanvas({ topology, focus, active, view, still }: Props) {
       ctx.globalCompositeOperation = 'source-over';
 
       // Field markers on the rim, each with a leader out to its label.
-      for (const fld of FIELDS) {
+      for (const fld of props.current.markers ? FIELDS : []) {
         const d = Math.hypot(fld.x, fld.y);
         const ux = fld.x / d, uy = fld.y / d;
         const [r, g, b] = fld.rgb;
@@ -227,7 +227,7 @@ export function OrbCanvas({ topology, focus, active, view, still }: Props) {
   }, []);
 
   // In still mode nothing animates, so a change of focus needs an explicit repaint.
-  useEffect(() => { redraw.current(); }, [focus, active, view.x, view.y, view.zoom, still, topology]);
+  useEffect(() => { redraw.current(); }, [focus, active, view.x, view.y, view.zoom, still, topology, markers]);
 
   return <canvas ref={ref} className="orb-canvas" aria-hidden="true" />;
 }

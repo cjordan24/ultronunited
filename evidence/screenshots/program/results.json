@@ -1,0 +1,82 @@
+[
+  {
+    "name": "the scan found modules, screens, services and functions",
+    "ok": true,
+    "detail": "Found in source 37 modules · 26 screens · 6 services · 1044 functions Status 0 verified · 1076 untested · 0 planned Last check 296 read, 0 reused · Dec 4, 2026, 10:43 PM · 4cfa07b"
+  },
+  {
+    "name": "orbs view: the document does not scroll",
+    "ok": true,
+    "detail": "{\"h\":0,\"w\":0}"
+  },
+  {
+    "name": "the sheet shows the source's own words for its purpose",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "tree view: the document does not scroll",
+    "ok": true,
+    "detail": "{\"h\":0,\"w\":0}"
+  },
+  {
+    "name": "another program is recorded as external, not scanned, with its interfaces marked assumed",
+    "ok": true,
+    "detail": "5 of 5 not confirmed from a real file."
+  },
+  {
+    "name": "four items are ticked",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "the workflow has tasks",
+    "ok": true,
+    "detail": "7 tasks"
+  },
+  {
+    "name": "workflow flowchart: the document does not scroll",
+    "ok": true,
+    "detail": "{\"h\":0,\"w\":0}"
+  },
+  {
+    "name": "a team is recommended from the tasks",
+    "ok": true,
+    "detail": "DOES THE WORK · 3 Test Writer 1 task matches the Test Writer template and no permanent agent edits files. specialist · t7 Frontend Implementer 1 task matches th"
+  },
+  {
+    "name": "the prompt is concise and names the tasks, tests and limits",
+    "ok": true,
+    "detail": "62 lines"
+  },
+  {
+    "name": "approving created exactly one mission and started nothing",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "the outcome check reports what is missing instead of marking anything verified",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "a handoff was written from the mission",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "the exchange handoff says what is unknown and asks for no credential",
+    "ok": true,
+    "detail": "115 lines"
+  },
+  {
+    "name": "phone orbs: the document does not scroll",
+    "ok": true,
+    "detail": "{\"h\":0,\"w\":0}"
+  },
+  {
+    "name": "the repository was not changed: same HEAD and the same git status",
+    "ok": true,
+    "detail": ""
+  }
+]

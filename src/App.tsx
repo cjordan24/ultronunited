@@ -13,10 +13,18 @@ import { CorePanel } from './panels/CorePanel.tsx';
 import { FieldPanel } from './panels/FieldPanel.tsx';
 import { MissionPanel } from './panels/MissionPanel.tsx';
 import { ProjectPanel } from './panels/ProjectPanel.tsx';
+import { InventoryPanel } from './program/Inventory.tsx';
+import { Overview, PlannedForm, Recommendations } from './program/Overview.tsx';
+import { moduleName, programTopology } from './program/model.ts';
+import { ProposalPanel } from './program/Proposal.tsx';
+import { NodeSheet } from './program/Sheet.tsx';
+import { StageBar, StageView } from './program/Stage.tsx';
+import { Tray } from './program/Tray.tsx';
+import { useProgram } from './program/useProgram.ts';
 import { go, href, parse, type Route } from './route.ts';
 import { store, useMissionId, useProjectId } from './state.ts';
 import { ErrorNote, Field, Ledger, Menu, useData } from './ui.tsx';
-import { ACTIVITY, useWorkspace, WorkspaceContext, type Workspace } from './workspace.tsx';
+import { ACTIVITY, Frame, useWorkspace, WorkspaceContext, type Workspace } from './workspace.tsx';
 
 const elapsed = (from: string, now: number) => { const s = Math.max(0, Math.round((now - Date.parse(from)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -65,6 +73,10 @@ export function App() {
     return () => clearInterval(timer);
   }, [live, reloadActivity]);
   useEffect(() => { if (!live) reloadMissions(); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  // When a run or session ends, the program view checks the repository for what changed, so the inventory follows the work.
+  const wasLive = useRef(false);
+  const refreshProgram = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => { if (wasLive.current && live === 0) void refreshProgram.current(); wasLive.current = live > 0; }, [live]);
 
   // An address that names a mission selects it, and its project with it, so a bookmark opens whole.
   useEffect(() => {
@@ -88,7 +100,21 @@ export function App() {
     return () => vv.removeEventListener('resize', fit);
   }, []);
 
-  const topology = useMemo(() => buildTopology(agents ?? [], team?.specialists ?? []), [agents, team]);
+  // The program view's own layout needs a project; without one the inspector says so and the workspace stays as it is.
+  const inProgram = route.panel === 'program' && !!project;
+  const program = useProgram(project?.id ?? '', inProgram);
+  refreshProgram.current = inProgram ? program.refresh : async () => {};
+  const [inventory, setInventory] = useState(() => { const v = localStorage.getItem('mc.inventory'); return v ? v === 'open' : window.innerWidth >= 1100; }); // open on a wide screen, closed on a small one, until the user chooses
+  const toggleInventory = () => setInventory((open) => { localStorage.setItem('mc.inventory', open ? 'closed' : 'open'); return !open; });
+  const agentTopology = useMemo(() => buildTopology(agents ?? [], team?.specialists ?? []), [agents, team]);
+  // In the program view the same orb shows the connected program's modules. Whatever is open or ticked is always on it.
+  const open_ = program.graph && route.panel === 'program' ? program.byId.get(route.id) : undefined;
+  const proposedKeys = useMemo(() => program.proposals.filter((p) => p.status !== 'rejected' && p.status !== 'implemented').flatMap((p) => p.targets), [program.proposals]);
+  const programView = useMemo(
+    () => (inProgram && program.graph && project ? programTopology(program.graph, project.name, [...program.selected, ...(open_ ? [open_.kind === 'module' ? open_.key : open_.module] : []), ...proposedKeys.filter((k) => k.startsWith('module:'))], proposedKeys) : null),
+    [inProgram, program.graph, program.selected, open_, proposedKeys, project],
+  );
+  const topology = programView?.topology ?? agentTopology;
   const members = useMemo(() => new Set([...(team?.permanent.map((p) => p.agentId) ?? []), ...(team?.specialists.map((s) => s.id) ?? [])]), [team]);
   const running = liveRuns.filter((r) => r.assignmentId === mission?.id).flatMap((r) => r.units.filter((u) => u.status === 'Running').map((u) => u.agentId)).join(' ');
   const marks = useMemo(() => {
@@ -98,10 +124,10 @@ export function App() {
     return m;
   }, [members, running]);
 
-  const active = route.panel === 'agent' ? route.id : null;
+  const active = route.panel === 'agent' ? route.id : open_ ? (open_.kind === 'module' ? open_.key : open_.module) : null;
   // In the mission flow and in Design & Build the orb lights the mission's actual team; any other field lights its own agents.
-  const showTeam = !!mission && members.size > 0 && (route.panel === 'mission' || (route.panel === 'field' && (route.field === 'build' || route.field === 'plan')));
-  const focus = route.panel === 'field' && !showTeam ? route.field : null;
+  const showTeam = !inProgram && !!mission && members.size > 0 && (route.panel === 'mission' || (route.panel === 'field' && (route.field === 'build' || route.field === 'plan')));
+  const focus = route.panel === 'field' && !showTeam && !inProgram ? route.field : null;
   const [composing, setComposing] = useState(false);
   // On a stage too small for 44px targets that do not overlap, the orb is a backdrop and the labelled
   // "Go to" control in the inspector carries the same destinations. The orb itself stays mounted.
@@ -115,7 +141,7 @@ export function App() {
   const open = route.panel !== 'core';
 
   const ws: Workspace = {
-    route, ready: all !== null, projects: projects ?? [], project, missions, mission, agents: agents ?? [], team, topology, runs, sessions,
+    route, ready: all !== null, projects: projects ?? [], project, missions, mission, agents: agents ?? [], team, topology: agentTopology, runs, sessions, program,
     reload: { projects: reloadProjects, missions: reloadMissions, agents: reloadAgents, team: reloadTeam, activity: reloadActivity },
     selectProject: (id) => { setProjectId(id); if (id && mission && mission.projectId !== id) setMissionId(''); },
     selectMission: setMissionId,
@@ -128,7 +154,7 @@ export function App() {
 
   return (
     <WorkspaceContext.Provider value={ws}>
-      <div className={`ws${open ? ' open' : ''}${composing && short ? ' composing' : ''}`}>
+      <div className={`ws${open ? ' open' : ''}${composing && short ? ' composing' : ''}${inProgram ? ` program${inventory ? ' left-open' : ''}` : ''}`}>
         <header className="ws-head">
           <a className="brand" href="#/" aria-label="Mission Control home"><span className="brand-mark" aria-hidden="true">✦</span></a>
           <select aria-label="Current project" value={project?.id ?? ''} onChange={(e) => { if (e.target.value.startsWith('#')) go(...e.target.value.slice(2).split('/')); else ws.selectProject(e.target.value); }}>
@@ -156,9 +182,16 @@ export function App() {
         <div className="ws-stage" ref={stage} onClick={(e) => { if (e.target === e.currentTarget && open) go(); }}>
           <ErrorNote error={error} />
           {/* One orb for every view. It is never unmounted; selecting something only turns it toward the selection. */}
-          <Orb topology={topology} focus={focus} active={active} highlight={showTeam ? members : undefined} marks={marks} backdrop={tight}
-            onField={(k) => go('field', k)} onNode={(n) => (n.id === CORE_ID ? go() : go('agent', n.id))} />
+          <Orb topology={topology} focus={focus} active={active} highlight={showTeam ? members : undefined} marks={marks} backdrop={tight || (inProgram && route.panel === 'program' && route.view !== 'orbs')}
+            agentsLabel={programView ? 'Modules' : undefined} showFields={!inProgram} badges={programView ? new Map([...programView.proposed].map((k) => [k, 'proposed'])) : undefined}
+            describe={programView ? (n) => (n.kind === 'core' ? `${n.title}, the program: open its overview` : `${moduleName(programView.byKey.get(n.id) ?? { name: n.title })}, module${programView.proposed.has(n.id) ? ', changes proposed' : ''}`) : undefined}
+            onField={(k) => go('field', k)}
+            onNode={(n) => (programView ? (n.id === 'program:core' ? go('program', route.panel === 'program' ? route.view : 'orbs') : go('program', route.panel === 'program' ? route.view : 'orbs', programView.byKey.get(n.id)?.id ?? '')) : n.id === CORE_ID ? go() : go('agent', n.id))} />
+          {inProgram && route.panel === 'program' && <StageBar route={route} hidden={tight ? 0 : programView?.hidden ?? 0} inventoryOpen={inventory} onInventory={toggleInventory} />}
+          {inProgram && route.panel === 'program' && <StageView route={route} program={program} />}
         </div>
+
+        {inProgram && route.panel === 'program' && inventory && <InventoryPanel route={route} onClose={toggleInventory} />}
 
         <aside className="ws-panel">
           {route.panel === 'core' && <CorePanel />}
@@ -166,9 +199,10 @@ export function App() {
           {route.panel === 'field' && <FieldPanel field={route.field} view={route.view} arg={route.arg} />}
           {route.panel === 'agent' && <AgentPanel key={route.id} id={route.id} />}
           {route.panel === 'project' && <ProjectPanel view={route.view} />}
+          {route.panel === 'program' && <ProgramInspector route={route} />}
         </aside>
 
-        <Composer focusNow={route.panel === 'core' && !!route.compose} onComposing={setComposing} />
+        {inProgram && route.panel === 'program' ? <Tray route={route} /> : <Composer focusNow={route.panel === 'core' && !!route.compose} onComposing={setComposing} />}
       </div>
       {palette && <Palette onClose={() => setPalette(false)} />}
       {settings && <SettingsDialog onClose={() => setSettings(false)} onSearch={() => { setSettings(false); setPalette(true); }} />}
@@ -244,6 +278,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     { kind: 'Action', label: 'New mission', run: () => go('mission', 'new') },
     { kind: 'Action', label: 'Core', run: () => go() },
     { kind: 'Action', label: 'Project details', run: () => go('project') },
+    { kind: 'Action', label: 'Program map', run: () => go('program') },
     ...FIELDS.map((f) => ({ kind: 'Field', label: f.label, run: () => go('field', f.key) })),
     ...agents.map((a) => ({ kind: 'Agent', label: a.title, run: () => go('agent', a.id) })),
     ...(missions ?? []).map((a) => ({ kind: 'Mission', label: a.title, run: () => go('mission', a.id) })),
@@ -303,4 +338,16 @@ function SettingsDialog({ onClose, onSearch }: { onClose: () => void; onSearch: 
       </div>
     </dialog>
   );
+}
+
+// Which inspector the address opens in the program view: the overview, a node's sheet, a proposal, or one of the two forms.
+function ProgramInspector({ route }: { route: Extract<Route, { panel: 'program' }> }) {
+  const { project, program } = useWorkspace();
+  if (!project) return <Frame title="Program map" eyebrow="Program" label="Program inspector" back={null}><p className="muted">Choose a project in the header. A program map is read from a connected project's repository.</p></Frame>;
+  if (route.id === 'analysis') return <Recommendations view={route.view} />;
+  if (route.id === 'node') return <PlannedForm view={route.view} />;
+  if (route.view === 'flow' && (route.id === 'new' || program.proposals.some((p) => p.id === route.id))) return <ProposalPanel id={route.id} step={route.step} />;
+  const node = route.id ? program.byId.get(route.id) : undefined;
+  if (node) return <NodeSheet key={node.id} node={node} view={route.view} />;
+  return <Overview view={route.view} />;
 }
