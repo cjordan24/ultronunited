@@ -631,6 +631,96 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (workflow_id, reader)
   );
   `,
+  // 13: Stage orchestration (M3). A session keeps the model its opening event reported and the effort it was
+  // given. A run can be a workflow's stage run, whose units are added one Director launch at a time; a unit
+  // learns its stage, model, effort, access, starting commit, time limit, the earlier unit it carried on and
+  // the credential issued for it. The Director's stage assignments are kept with the revision they approve.
+  // Notifications are durable; their content never changes, only when they were read and acknowledged.
+  // Desktop deliveries are kept apart from them, append-only. Nothing existing changes meaning.
+  `
+  ALTER TABLE sessions ADD COLUMN reported_model TEXT;
+  ALTER TABLE sessions ADD COLUMN effort TEXT;
+  ALTER TABLE runs ADD COLUMN workflow_id TEXT REFERENCES workflows(id) ON DELETE SET NULL;
+  ALTER TABLE run_units ADD COLUMN stage_id TEXT REFERENCES workflow_stages(id) ON DELETE SET NULL;
+  ALTER TABLE run_units ADD COLUMN stage_assignment_id TEXT;
+  ALTER TABLE run_units ADD COLUMN model TEXT;            -- NULL = the run's model
+  ALTER TABLE run_units ADD COLUMN effort TEXT;
+  ALTER TABLE run_units ADD COLUMN access TEXT NOT NULL DEFAULT 'edit' CHECK (access IN ('edit','read-only'));
+  ALTER TABLE run_units ADD COLUMN base_commit TEXT;      -- NULL = the run's
+  ALTER TABLE run_units ADD COLUMN max_minutes INTEGER;   -- NULL = the run's limit applies
+  ALTER TABLE run_units ADD COLUMN continues_unit TEXT;
+  ALTER TABLE run_units ADD COLUMN carried_to TEXT;
+  ALTER TABLE run_units ADD COLUMN credential_id TEXT;
+  CREATE TABLE stage_assignments (
+    id TEXT PRIMARY KEY,
+    stage_id TEXT NOT NULL REFERENCES workflow_stages(id) ON DELETE CASCADE,
+    stage_revision INTEGER NOT NULL,
+    execution TEXT NOT NULL CHECK (execution IN ('managed','manual')),
+    access TEXT NOT NULL CHECK (access IN ('edit','read-only')),
+    assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+    agent_id TEXT,
+    model TEXT,
+    effort TEXT,
+    files TEXT NOT NULL DEFAULT '[]',
+    base_commit TEXT,
+    reason TEXT NOT NULL,
+    approved_by TEXT NOT NULL CHECK (approved_by = 'director'),
+    approved_at TEXT NOT NULL,
+    superseded_at TEXT
+  );
+  CREATE UNIQUE INDEX stage_assignments_one_current ON stage_assignments(stage_id) WHERE superseded_at IS NULL;
+  -- An approval is never edited: a new one supersedes it, once.
+  CREATE TRIGGER stage_assignments_supersede_only BEFORE UPDATE ON stage_assignments
+    WHEN OLD.superseded_at IS NOT NULL OR NEW.superseded_at IS NULL
+      OR NEW.id IS NOT OLD.id OR NEW.stage_id IS NOT OLD.stage_id OR NEW.stage_revision IS NOT OLD.stage_revision OR NEW.execution IS NOT OLD.execution
+      OR NEW.access IS NOT OLD.access OR NEW.assignment_id IS NOT OLD.assignment_id OR NEW.agent_id IS NOT OLD.agent_id OR NEW.model IS NOT OLD.model
+      OR NEW.effort IS NOT OLD.effort OR NEW.files IS NOT OLD.files OR NEW.base_commit IS NOT OLD.base_commit OR NEW.reason IS NOT OLD.reason
+      OR NEW.approved_by IS NOT OLD.approved_by OR NEW.approved_at IS NOT OLD.approved_at
+    BEGIN SELECT RAISE(ABORT, 'a stage assignment is never edited; approve a new one'); END;
+  CREATE TABLE notifications (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    workflow_id TEXT REFERENCES workflows(id) ON DELETE CASCADE,
+    dedupe_key TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK (kind IN ('permission','session_finished','session_stopped','stage_partial','stage_blocked','stage_completion','stage_check_failed')),
+    at TEXT NOT NULL,
+    stage_id TEXT,
+    stage_key TEXT NOT NULL DEFAULT '',
+    owner_key TEXT NOT NULL DEFAULT '',
+    stage_revision INTEGER,
+    status TEXT NOT NULL DEFAULT '',
+    session_id TEXT,
+    unit_id TEXT,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '{}',
+    read_at TEXT,
+    acknowledged_at TEXT
+  );
+  CREATE INDEX notifications_by_project ON notifications(project_id, at);
+  -- What a notification says is fixed. Read and acknowledged are each set once.
+  CREATE TRIGGER notifications_state_only BEFORE UPDATE ON notifications
+    WHEN NEW.id IS NOT OLD.id OR NEW.project_id IS NOT OLD.project_id OR NEW.workflow_id IS NOT OLD.workflow_id OR NEW.dedupe_key IS NOT OLD.dedupe_key
+      OR NEW.kind IS NOT OLD.kind OR NEW.at IS NOT OLD.at OR NEW.stage_id IS NOT OLD.stage_id OR NEW.stage_key IS NOT OLD.stage_key OR NEW.owner_key IS NOT OLD.owner_key
+      OR NEW.stage_revision IS NOT OLD.stage_revision OR NEW.status IS NOT OLD.status OR NEW.session_id IS NOT OLD.session_id OR NEW.unit_id IS NOT OLD.unit_id
+      OR NEW.title IS NOT OLD.title OR NEW.body IS NOT OLD.body OR NEW.details IS NOT OLD.details
+      OR (OLD.read_at IS NOT NULL AND NEW.read_at IS NOT OLD.read_at) OR (OLD.acknowledged_at IS NOT NULL AND NEW.acknowledged_at IS NOT OLD.acknowledged_at)
+    BEGIN SELECT RAISE(ABORT, 'a notification only records when it was read and acknowledged'); END;
+  CREATE TABLE notification_deliveries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    notification_id TEXT NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+    channel TEXT NOT NULL CHECK (channel IN ('desktop')),
+    at TEXT NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('handed-to-os','failed')),
+    detail TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TRIGGER notification_deliveries_append_only BEFORE UPDATE ON notification_deliveries BEGIN SELECT RAISE(ABORT, 'deliveries are append-only'); END;
+  CREATE TABLE notification_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    desktop INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

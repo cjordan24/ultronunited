@@ -1,0 +1,78 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United/ultron-task-manager
+
+ ❯ tests/unit/phase5.test.ts (16 tests | 3 failed) 7997ms
+   ❯ launching (4)
+     × shows exactly what a launch would run, and refuses until its conditions are met 516ms
+     × runs a session to its end and stores what it reported: events, measured usage and cost, never contents 173ms
+     × ignores output that is not an event 140ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/phase5.test.ts > launching > shows exactly what a launch would run, and refuses until its conditions are met
+AssertionError: {"budgetUsd":1.5,"maxMinutes":240,"acknowledged":true,"model":"claude-opus-5-5"}: expected 200 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 200
+
+ ❯ tests/unit/phase5.test.ts:137:105
+    135|     for (const bad of [{ ...LAUNCH, acknowledged: false }, { budgetUsd…
+    136|       { ...LAUNCH, permissionMode: 'bypassPermissions' }, { ...LAUNCH,…
+    137|       expect((await api('POST', `/api/assignments/${m.id}/sessions`, b…
+       |                                                                                                         ^
+    138|     }
+    139|     expect((await api('GET', `/api/assignments/${m.id}/sessions`)).jso…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/unit/phase5.test.ts > launching > runs a session to its end and stores what it reported: events, measured usage and cost, never contents
+AssertionError: expected 409 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 409
+
+ ❯ tests/unit/phase5.test.ts:150:28
+    148|     const plan = (await api('GET', `/api/assignments/${m.id}/launch-pl…
+    149|     const started = await api('POST', `/api/assignments/${m.id}/sessio…
+    150|     expect(started.status).toBe(200);
+       |                            ^
+    151|     expect(started.json).toMatchObject({ status: 'Running', costUsd: n…
+    152|     const s = await ended(started.json.id);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/unit/phase5.test.ts > launching > ignores output that is not an event
+AssertionError: expected { error: 'Not found.' } to match object { status: 'Completed', eventCount: 9 }
+(1 matching property omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "eventCount": 9,
+-   "status": "Completed",
++   "error": "Not found.",
+  }
+
+ ❯ tests/unit/phase5.test.ts:194:15
+    192|     const m = await mission('FAKE:noise please');
+    193|     const s = await ended((await api('POST', `/api/assignments/${m.id}…
+    194|     expect(s).toMatchObject({ status: 'Completed', eventCount: 9 });
+       |               ^
+    195|   });
+    196|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 13 passed (14)
+      Tests  3 failed | 203 passed (206)
+   Start at  01:29:26
+   Duration  21.18s (tests 88%, import 11%, transform 1%)
+

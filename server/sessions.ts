@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { z } from 'zod';
-import { ANALYSIS_MODELS, type AnalysisModelId, type Assignment, type LaunchInput, type LaunchPlan, type Project, type Session, type SessionEvent, type SessionStatus, type SessionTokens } from '../shared/schemas.ts';
+import { SESSION_MODEL_IDS, type AnalysisModelId, type Assignment, type LaunchInput, type LaunchPlan, type Project, type Session, type SessionEvent, type SessionStatus, type SessionTokens } from '../shared/schemas.ts';
 import { teamFor } from './analysis.ts';
 import type { DB } from './db.ts';
 import { deploymentInstructions } from './factory.ts';
@@ -115,11 +115,14 @@ function sessionPrompt(db: DB, a: Assignment, project: Project | null): string {
   return parts.join('\n\n');
 }
 
-export function argsFor(model: string, mode: string, budgetUsd: number, allowed: string[]): string[] {
+// No fallback model and no permission-skipping flag is ever added here. `effort` is passed only when given (M3).
+export function argsFor(model: string, mode: string, budgetUsd: number, allowed: string[], effort?: string | null): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', model, '--permission-mode', mode, '--max-budget-usd', String(budgetUsd)];
+  if (effort) args.push('--effort', effort);
   if (mode !== 'plan' && allowed.length) args.push('--allowedTools', ...allowed.flatMap((c) => [`Bash(${c})`, `Bash(${c} *)`]));
   return args;
 }
+export const isSessionModel = (model: string) => (SESSION_MODEL_IDS as readonly string[]).includes(model);
 
 const toSession = (db: DB, r: Row): Session => ({
   id: r.id, projectId: r.project_id, assignmentId: r.assignment_id, status: r.status, model: r.model, permissionMode: r.permission_mode,
@@ -129,7 +132,7 @@ const toSession = (db: DB, r: Row): Session => ({
   resultText: r.result_text, denials: JSON.parse(r.denials), agentsLaunched: JSON.parse(r.agents),
   eventCount: (db.prepare('SELECT COUNT(*) AS n FROM session_events WHERE session_id = ?').get(r.id) as Row).n,
   blockedCount: blockedDuring(db, r),
-  role: r.role, unitId: r.unit_id, folder: r.root,
+  role: r.role, unitId: r.unit_id, folder: r.root, reportedModel: r.reported_model ?? null, effort: r.effort ?? null,
 });
 // A session in a run's worktree counts only what its own install's hooks recorded, so units running side by side do not count against each other.
 const blockedDuring = (db: DB, r: Row): number => (r.install_id
@@ -198,6 +201,7 @@ interface Live {
   stderr: string;
   killTimer?: NodeJS.Timeout;
   single: boolean; // a Phase 5 session: the mission's state follows it. A run sets the mission's state itself.
+  ownLimit: boolean; // its own time limit applies: a Phase 5 session, or a stage unit (M3), which runs on its own clock
   onEnd?: (session: Session) => void;
 }
 
@@ -207,6 +211,8 @@ export interface StartSpec {
   assignmentId: string; projectId: string; root: string; installId: string; unitId: string; role: 'unit' | 'verify';
   prompt: string; model: string; permissionMode: 'acceptEdits' | 'plan'; budgetUsd: number; maxMinutes: number; maxAgents: number;
   allowed: string[]; env?: Record<string, string>; onEnd: (session: Session) => void;
+  effort?: string | null; // (M3) passed as --effort
+  ownTimeLimit?: boolean; // (M3) a stage unit: held to its own maxMinutes, since units of a stage run start at different times
 }
 
 export interface Supervisor {
@@ -259,7 +265,7 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
     const row = db.prepare('SELECT * FROM sessions WHERE id = ?').get(id) as Row | undefined;
     if (!row) return halt(id, s, 'Cancelled', 'Stopped by Mission Control: the session\'s record was removed.');
     // A session of a run is held to the run's time limit by the orchestrator, which stops every unit together.
-    if (s.single && Date.now() - s.startedMs > row.max_minutes * minuteMs) return halt(id, s, 'Blocked', `Stopped by Mission Control: the time limit of ${row.max_minutes} minute${row.max_minutes === 1 ? '' : 's'} was reached.`);
+    if (s.ownLimit && Date.now() - s.startedMs > row.max_minutes * minuteMs) return halt(id, s, 'Blocked', `Stopped by Mission Control: the time limit of ${row.max_minutes} minute${row.max_minutes === 1 ? '' : 's'} was reached.`);
     if (s.agents.size > row.max_agents) return halt(id, s, 'Blocked', `Stopped by Mission Control: the session started ${s.agents.size} different subagents and the mission's resource profile allows ${row.max_agents}.`);
     const blocked = blockedDuring(db, row);
     if (blocked >= row.block_limit) return halt(id, s, 'Blocked', `Stopped by Mission Control: hooks blocked or detected ${blocked} actions in this session, which is the limit. Review them and any scope decisions before launching again.`);
@@ -269,7 +275,7 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
     let raw: unknown;
     try { raw = JSON.parse(line); } catch { return; } // not an event; nothing is guessed from it
     const r = interpret(raw, root);
-    if (r.init) db.prepare('UPDATE sessions SET claude_session_id = ?, claude_version = ? WHERE id = ?').run(r.init.claudeSessionId || null, r.init.version || null, id);
+    if (r.init) db.prepare('UPDATE sessions SET claude_session_id = ?, claude_version = ?, reported_model = ? WHERE id = ?').run(r.init.claudeSessionId || null, r.init.version || null, r.init.model || null, id);
     for (const sp of r.spawned ?? []) { s.agentOf.set(sp.toolUseId, sp.agent); s.agents.add(sp.agent); }
     for (const d of r.events) add(id, s, d);
     for (const res of r.results ?? []) db.prepare('UPDATE session_events SET is_error = ? WHERE session_id = ? AND tool_use_id = ?').run(res.isError ? 1 : 0, id, res.toolUseId);
@@ -307,10 +313,10 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
   }
 
   // Starts the program for a session whose record already exists, and reads what it prints.
-  function run(id: string, assignmentId: string, root: string, args: string[], prompt: string, extra: { single: boolean; env?: Record<string, string>; onEnd?: (session: Session) => void }) {
+  function run(id: string, assignmentId: string, root: string, args: string[], prompt: string, extra: { single: boolean; ownLimit: boolean; env?: Record<string, string>; onEnd?: (session: Session) => void }) {
     // No shell: the program and each argument are passed as they are. The prompt goes in on standard input.
     const child = spawn(claudeBin, args, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], env: extra.env ? { ...process.env, ...extra.env } : process.env });
-    const s: Live = { child, seq: 0, startedMs: Date.now(), agentOf: new Map(), usage: new Map(), agents: new Set(), result: null, stopping: null, stderr: '', single: extra.single, onEnd: extra.onEnd };
+    const s: Live = { child, seq: 0, startedMs: Date.now(), agentOf: new Map(), usage: new Map(), agents: new Set(), result: null, stopping: null, stderr: '', single: extra.single, ownLimit: extra.ownLimit, onEnd: extra.onEnd };
     live.set(id, s);
 
     let buffer = '';
@@ -351,7 +357,7 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
       const a = store.getAssignment(db, assignmentId);
       const project = store.getProject(db, a.projectId!);
       const model = input.model ?? plan.defaults.model;
-      if (!ANALYSIS_MODELS.some((m) => m.id === model)) throw new HttpError(400, 'Unknown model.');
+      if (!isSessionModel(model)) throw new HttpError(400, 'Unknown model.');
       const id = randomUUID();
       const startedAt = now();
       db.prepare(`INSERT INTO sessions (id, project_id, assignment_id, status, model, permission_mode, budget_usd, max_minutes, max_agents, block_limit, started_at)
@@ -359,17 +365,17 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
         .run(id, project.id, assignmentId, model, input.permissionMode, input.budgetUsd, input.maxMinutes, plan.maxAgents, BLOCK_LIMIT, startedAt);
       setMission(assignmentId, 'Running');
 
-      run(id, assignmentId, project.path, argsFor(model, input.permissionMode, input.budgetUsd, plan.allowedCommands), plan.prompt, { single: true });
+      run(id, assignmentId, project.path, argsFor(model, input.permissionMode, input.budgetUsd, plan.allowedCommands), plan.prompt, { single: true, ownLimit: true });
       return getSession(db, id);
     },
     start(spec) {
       if (closed) throw new HttpError(503, 'Mission Control is shutting down.');
-      if (!ANALYSIS_MODELS.some((m) => m.id === spec.model)) throw new HttpError(400, 'Unknown model.');
+      if (!isSessionModel(spec.model)) throw new HttpError(400, 'Unknown model.');
       const id = randomUUID();
-      db.prepare(`INSERT INTO sessions (id, project_id, assignment_id, status, model, permission_mode, budget_usd, max_minutes, max_agents, block_limit, started_at, root, install_id, unit_id, role)
-                  VALUES (?, ?, ?, 'Running', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, spec.projectId, spec.assignmentId, spec.model, spec.permissionMode, spec.budgetUsd, spec.maxMinutes, spec.maxAgents, BLOCK_LIMIT, now(), spec.root, spec.installId, spec.unitId, spec.role);
-      run(id, spec.assignmentId, spec.root, argsFor(spec.model, spec.permissionMode, spec.budgetUsd, spec.allowed), spec.prompt, { single: false, env: spec.env, onEnd: spec.onEnd });
+      db.prepare(`INSERT INTO sessions (id, project_id, assignment_id, status, model, permission_mode, budget_usd, max_minutes, max_agents, block_limit, started_at, root, install_id, unit_id, role, effort)
+                  VALUES (?, ?, ?, 'Running', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, spec.projectId, spec.assignmentId, spec.model, spec.permissionMode, spec.budgetUsd, spec.maxMinutes, spec.maxAgents, BLOCK_LIMIT, now(), spec.root, spec.installId, spec.unitId, spec.role, spec.effort ?? null);
+      run(id, spec.assignmentId, spec.root, argsFor(spec.model, spec.permissionMode, spec.budgetUsd, spec.allowed, spec.effort), spec.prompt, { single: false, ownLimit: !!spec.ownTimeLimit, env: spec.env, onEnd: spec.onEnd });
       return getSession(db, id);
     },
     halt(sessionId, status, reason) {
@@ -397,12 +403,15 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
 }
 
 // ---------- What sessions add to a final handoff ----------
+// The model as far as it is known: what the session's opening event named, or the configured one marked unverified (M3).
+export const modelText = (s: Session) => !s.reportedModel ? `model ${s.model} (configured; the session did not report one, so unverified)`
+  : s.reportedModel === s.model ? `model ${s.model} (reported by the session)` : `model ${s.model} configured, but the session reported ${s.reportedModel}`;
 export function sessionEvidence(db: DB, assignmentId: string): { resources: string; changedFiles: string; agents: string; deviations: string } {
   const sessions = (db.prepare('SELECT * FROM sessions WHERE assignment_id = ? ORDER BY started_at, rowid').all(assignmentId) as Row[]).map((r) => toSession(db, r));
   const mark = '(from a session record)';
   const resources = sessions.map((s) => {
     const t = s.tokens;
-    return `- Session started ${s.startedAt}${s.role === 'unit' ? ' (a unit of an orchestrated run)' : s.role === 'verify' ? ' (a read-only review in an orchestrated run)' : ''}: ${s.status}, model ${s.model}`
+    return `- Session started ${s.startedAt}${s.role === 'unit' ? ' (a unit of an orchestrated run)' : s.role === 'verify' ? ' (a read-only review in an orchestrated run)' : ''}: ${s.status}, ${modelText(s)}`
       + (s.durationMs === null ? '' : `, ${Math.round(s.durationMs / 1000)} s`)
       + (s.numTurns === null ? '' : `, ${s.numTurns} turns`)
       + (s.costUsd === null ? ', no cost reported' : `, $${s.costUsd.toFixed(4)} reported by Claude Code against a limit of $${s.budgetUsd.toFixed(2)}`)

@@ -11,10 +11,36 @@
 // unit's prompt says it may change and commits with `git add -A`, the careless form, so the tests
 // can show that the files Mission Control installed are not swept into the commit. A session in
 // Plan only mode never commits.
+//
+// M3: it answers `--version`, `--help` and `auth status` the way Claude Code 2.1.345 does (shortened; the
+// account fields are invented, so a test can show they are not kept). MC_FAKE_NO_EFFORT=1 leaves --effort out
+// of its help, as an older Claude Code would. FAKE:echomodel reports the --model it was given in its opening
+// event (by default it always reports Haiku). FAKE:agentcall runs the installed agent command `whoami` with
+// the credential from its environment and says whose it was; FAKE:agentreport also reports its stage partial.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+const argv = process.argv.slice(2);
+if (argv[0] === '--version') { process.stdout.write('2.1.345-fake (Claude Code)\n'); process.exit(0); }
+if (argv[0] === '--help') {
+  process.stdout.write([
+    'Usage: claude [options] [command] [prompt]',
+    ...(process.env.MC_FAKE_NO_EFFORT === '1' ? [] : ['  --effort <level>                      Effort level for the current session', '                                        (low, medium, high, xhigh, max)']),
+    '  --fallback-model <model>              Models to fall back to when the main',
+    '  --max-budget-usd <amount>             Maximum dollar amount to spend on API',
+    '                                        calls (only works with --print)',
+    '  --model <model>                       Model for the current session. Use an',
+    '  --permission-mode <mode>              Permission mode to use for the session',
+    '',
+  ].join('\n'));
+  process.exit(0);
+}
+if (argv[0] === 'auth' && argv[1] === 'status') {
+  process.stdout.write(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', email: 'someone@example.invalid', orgId: 'org-fake-0001', orgName: 'Fake Org', subscriptionType: 'max' }, null, 2) + '\n');
+  process.exit(0);
+}
 
 let prompt = '';
 process.stdin.setEncoding('utf8');
@@ -40,7 +66,22 @@ const result = (extra = {}) => say({
   permission_denials: [{ tool_name: 'Bash', tool_use_id: 'toolu_x', tool_input: { command: 'curl https://example.invalid' } }], ...extra,
 });
 
-say({ type: 'system', subtype: 'init', cwd, model: 'claude-haiku-5-5', claude_code_version: '2.1.335-fake', tools: ['Task', 'Bash'] });
+const given = process.argv.includes('--model') ? process.argv[process.argv.indexOf('--model') + 1] : '';
+say({ type: 'system', subtype: 'init', cwd, model: on('echomodel') ? given : 'claude-haiku-5-5', claude_code_version: '2.1.335-fake', tools: ['Task', 'Bash'] });
+
+// The agent command as a managed session would call it: through the installed wrapper, with the credential
+// only in its environment. What it printed is reported as text (the owner key and stage only).
+if (on('agentcall') || on('agentreport')) {
+  const agent = (...args) => { try { return JSON.parse(execFileSync('sh', ['.claude/hooks/mc-agent.sh', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })); } catch (err) { return { error: String(err.stderr || err.message).trim().slice(0, 200) }; } };
+  const me = agent('whoami');
+  assistant('msg_agent', [{ type: 'text', text: me.error ? `agent command refused: ${me.error}` : `agent command: owner ${me.owner?.key}; token in environment: ${process.env.MC_AGENT_TOKEN ? 'yes' : 'no'}` }]);
+  const stage = /carrying out stage \*\*([A-Z]\d)\*\*/.exec(prompt)?.[1];
+  const file = /^- Files you may change: `([^`]+)`/m.exec(prompt)?.[1];
+  if (on('agentreport') && stage && file) {
+    const r = agent('report', '--stage', stage, '--status', 'partial', '--report', file, '--reset-safe', 'yes', '--summary', 'Stand-in report.', '--reason', 'The stand-in did part of the work.');
+    assistant('msg_report', [{ type: 'text', text: r.error ? `report refused: ${r.error}` : `reported ${stage} partial` }]);
+  }
+}
 
 if (on('crash')) {
   process.stderr.write('fake failure on standard error\n');

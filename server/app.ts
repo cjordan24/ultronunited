@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import { CURRENT_PHASE, EXECUTION_STATES, FEATURES, MODULES, RESOURCE_PROFILE_DEFS, ROADMAP } from '../shared/features.ts';
 import {
   AgentPatch, AnalyseInput, ANALYSIS_MODELS, AssignmentInput, AssignmentPatch, HandoffInput, HandoffPatch, PolicyInput, PolicyPatch,
@@ -33,6 +33,8 @@ import * as tasks from './tasks.ts';
 import * as comms from './comms.ts';
 import { AgentNoteInput, AgentReportInput, AgentTaskInput, AssignInput, CredentialInput, CredentialRevokeInput, DirectorNoteInput, ReadInput, ResolveInput } from '../shared/schemas.ts';
 import { GateInput, GateRevokeInput, ImportConfirm, ImportInput, StageRecordPatch, StageStatusInput, TaskDependencyInput, TaskStatusInput } from '../shared/schemas.ts';
+import { NotificationSettingsPatch, StageAssignmentInput, StageLaunchInput } from '../shared/schemas.ts';
+import * as stages from './stages.ts';
 
 interface Ctx {
   db: DB;
@@ -41,6 +43,7 @@ interface Ctx {
   dataDir: string; // Mission Control's own folder; collected screenshots are kept under it
   supervisor: sessions.Supervisor; // starts and stops managed sessions
   orchestrator: runs.Orchestrator; // divides a mission into units and runs each in its own worktree
+  notifier: stages.Notifier; // (M3) durable notifications and the optional desktop adapter
   params: string[];
   query: URLSearchParams;
   body: unknown;
@@ -136,7 +139,12 @@ const routes: Route[] = [
   ['POST', /^\/api\/assignments$/, ({ db, body }) => store.createAssignment(db, AssignmentInput.parse(body))],
   ['GET', new RegExp(`^/api/assignments/${ID}$`), ({ db, params }) => store.getAssignment(db, params[0])],
   ['PATCH', new RegExp(`^/api/assignments/${ID}$`), ({ db, params, body }) => store.updateAssignment(db, params[0], AssignmentPatch.parse(body))],
-  ['DELETE', new RegExp(`^/api/assignments/${ID}$`), ({ db, params }) => { notRunning(db, { assignmentId: params[0] }, 'deleting the mission'); noWorktrees(db, { assignmentId: params[0] }, 'deleting the mission'); return store.deleteAssignment(db, params[0]); }],
+  ['DELETE', new RegExp(`^/api/assignments/${ID}$`), ({ db, params }) => {
+    notRunning(db, { assignmentId: params[0] }, 'deleting the mission'); noWorktrees(db, { assignmentId: params[0] }, 'deleting the mission');
+    // (M3) The Director's stage approvals name the mission; they are records, not to be deleted with it.
+    if (db.prepare('SELECT 1 FROM stage_assignments WHERE assignment_id = ?').get(params[0])) throw new HttpError(409, 'A workflow stage assignment names this mission. It cannot be deleted while that record exists.');
+    return store.deleteAssignment(db, params[0]);
+  }],
   ['GET', new RegExp(`^/api/assignments/${ID}/claude-prompt\\.md$`), ({ db, params }) => {
     const { assignment, team } = teamFor(db, params[0]);
     const project = assignment.projectId ? store.getProject(db, assignment.projectId) : null;
@@ -300,7 +308,29 @@ const routes: Route[] = [
   ['POST', new RegExp(`^/api/agent/notes/${ID}/resolve$`), ({ db, auth, params, body }) => comms.agentResolve(db, comms.authenticate(db, auth), params[0], ResolveInput.parse(body))],
   ['POST', /^\/api\/agent\/tasks\/((?:A[12]|B[12]|C[12]|D[12]|N1|F[123])\.\d{2})\/status$/, ({ db, auth, params, body }) => comms.agentTaskStatus(db, comms.authenticate(db, auth), params[0], AgentTaskInput.parse(body))],
   ['POST', /^\/api\/agent\/stages\/([A-Z]\d)\/report$/, ({ db, auth, params, body }) => comms.agentReport(db, comms.authenticate(db, auth), params[0], AgentReportInput.parse(body))],
+
+  // ---------- Stage orchestration (M3) ----------
+  // What the installed Claude Code supports, and each session model as configured or as a session reported it.
+  ['GET', /^\/api\/session-models$/, ({ db, supervisor, query }) => stages.sessionModels(db, supervisor.claudeBin, query.get('refresh') === '1')],
+  // The Director's stage assignment: who carries a stage out, managed or manual, read-only or edit, with what model.
+  ['GET', new RegExp(`^/api/stages/${ID}/recommendations$`), ({ db, params, query }) => stages.recommendations(db, params[0], z.string().uuid().parse(query.get('assignmentId')))],
+  ['GET', new RegExp(`^/api/stages/${ID}/assignments$`), ({ db, params }) => stages.stageAssignments(db, params[0])],
+  ['POST', new RegExp(`^/api/stages/${ID}/assignments$`), ({ db, params, body }) => stages.approveAssignment(db, params[0], StageAssignmentInput.parse(body))],
+  // A stage launch: the plan (nothing starts), then the Director's confirmed launch of one unit.
+  ['GET', new RegExp(`^/api/stages/${ID}/launch-plan$`), ({ db, dataDir, supervisor, params, query }) => runs.stagePlan(db, dataDir, supervisor.claudeBin, params[0], query.get('continueFrom') ? z.string().uuid().parse(query.get('continueFrom')) : undefined)],
+  ['POST', new RegExp(`^/api/stages/${ID}/launch$`), ({ orchestrator, params, body, baseUrl }) => orchestrator.launchStage(params[0], StageLaunchInput.parse(body), baseUrl)],
+  // Exports: composed from records, starting nothing.
+  ['GET', new RegExp(`^/api/stages/${ID}/handoff\\.md$`), ({ db, params }) => { const s = stages.stageRow(db, params[0]); return file(`${s.key}-handoff.md`, 'text/markdown', stages.stageHandoffMarkdown(db, params[0])); }],
+  ['GET', new RegExp(`^/api/workflows/${ID}/final-handoff\\.md$`), ({ db, params }) => file('final-handoff.md', 'text/markdown', stages.finalHandoffMarkdown(db, params[0], (id) => runs.unitResult(db, id)))],
+  // Notifications: durable, de-duplicated, read and acknowledged once each. Desktop delivery is reported apart.
+  ['GET', /^\/api\/notifications$/, ({ db, query }) => stages.listNotifications(db, { projectId: query.get('projectId'), workflowId: query.get('workflowId'), unread: query.get('unread') === '1', limit: Number(query.get('limit')) || undefined })],
+  ['POST', new RegExp(`^/api/notifications/${ID}/read$`), ({ db, params }) => stages.markNotification(db, params[0], 'read')],
+  ['POST', new RegExp(`^/api/notifications/${ID}/acknowledge$`), ({ db, params }) => stages.markNotification(db, params[0], 'acknowledged')],
+  ['GET', /^\/api\/notification-settings$/, ({ db }) => stages.notificationSettings(db)],
+  ['PATCH', /^\/api\/notification-settings$/, ({ db, body }) => stages.setNotificationSettings(db, NotificationSettingsPatch.parse(body).desktop)],
 ];
+// After a change to a workflow's records, the stage notifications the records now call for (idempotent).
+const SWEEP_AFTER = /^\/api\/(?:agent|stages|tasks|gates|workflows|projects\/[0-9a-f-]{36}\/workflows)\//;
 
 function noteFilter(q: URLSearchParams) {
   const flag = (k: string) => q.get(k) === '1' || q.get(k) === 'true';
@@ -357,12 +387,15 @@ function serveStatic(staticDir: string, pathname: string, res: ServerResponse) {
 
 // `llm` is the model client. Left undefined, it is built from ANTHROPIC_API_KEY (null when there is no key).
 // `claudeBin` is the program a session runs; tests pass a stand-in so no real session is ever started by them.
-export function createApp(options: { dbFile: string; staticDir?: string; llm?: LlmClient | null; claudeBin?: string; minuteMs?: number }): { server: Server; db: DB; supervisor: sessions.Supervisor; orchestrator: runs.Orchestrator } {
+// `notifyBin` is the program a desktop notification is handed to (macOS `osascript` by default); tests pass a stand-in.
+export function createApp(options: { dbFile: string; staticDir?: string; llm?: LlmClient | null; claudeBin?: string; minuteMs?: number; notifyBin?: string }): { server: Server; db: DB; supervisor: sessions.Supervisor; orchestrator: runs.Orchestrator; notifier: stages.Notifier } {
   const db = openDb(options.dbFile);
   const llm = options.llm === undefined ? anthropicClient() : options.llm;
   const supervisor = sessions.createSupervisor(db, { claudeBin: options.claudeBin, minuteMs: options.minuteMs });
   const dataDir = options.dbFile === ':memory:' ? join(tmpdir(), 'mission-control-memory') : dirname(resolve(options.dbFile));
-  const orchestrator = runs.createOrchestrator(db, supervisor, dataDir, { minuteMs: options.minuteMs });
+  const notifier = stages.createNotifier(db, { notifyBin: options.notifyBin });
+  const orchestrator = runs.createOrchestrator(db, supervisor, dataDir, { minuteMs: options.minuteMs, notifier });
+  try { notifier.sweep(); } catch (err) { console.error(err); } // what changed while Mission Control was not running
   // One way to shut down: the run is told first, so that no unit is started while its sessions are being stopped.
   const stopSessions = supervisor.shutdown;
   supervisor.shutdown = () => { orchestrator.shutdown(); stopSessions(); };
@@ -390,7 +423,8 @@ export function createApp(options: { dbFile: string; staticDir?: string; llm?: L
         const body = method === 'POST' || method === 'PATCH' ? await readJson(req, url.pathname.startsWith('/api/hooks/') ? 32_000_000 : undefined) : undefined; // a hook payload carries the file being written
         const { address, port } = server.address() as AddressInfo;
         const baseUrl = `http://${address.includes(':') ? `[${address}]` : address}:${port}`;
-        const result = (await handler({ db, llm, baseUrl, dataDir, supervisor, orchestrator, params: match.slice(1), query: url.searchParams, body, auth: req.headers.authorization })) as any;
+        const result = (await handler({ db, llm, baseUrl, dataDir, supervisor, orchestrator, notifier, params: match.slice(1), query: url.searchParams, body, auth: req.headers.authorization })) as any;
+        if (method !== 'GET' && SWEEP_AFTER.test(url.pathname)) { try { notifier.sweep(); } catch (err) { console.error(err); } }
         // Every change is logged by what it was and which record it touched. Bodies are never logged.
         // Hook calls come from a session, not the user; what they block is logged where it is decided.
         // Agent requests are audited where they are applied, under the agent's owner key.
@@ -416,5 +450,5 @@ export function createApp(options: { dbFile: string; staticDir?: string; llm?: L
     }
   });
 
-  return { server, db, supervisor, orchestrator };
+  return { server, db, supervisor, orchestrator, notifier };
 }

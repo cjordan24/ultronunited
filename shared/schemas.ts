@@ -227,6 +227,23 @@ export const PRICES_AS_OF = '2026-11-03';
 export type AnalysisModelId = (typeof ANALYSIS_MODELS)[number]['id'];
 const MODEL_IDS = ANALYSIS_MODELS.map((m) => m.id) as [AnalysisModelId, ...AnalysisModelId[]];
 
+// (M3) The models a managed Claude Code session may be started with: a list separate from the analysis list
+// above, which stays as it is (Director, 2026-12-11). It says only what Mission Control passes to `claude
+// --model`. Claude Code has no command that lists the models an account may use, so each is shown as
+// configured and unverified until a session's opening event reports it. No fallback model is ever passed.
+export const SESSION_MODELS = [
+  { id: 'claude-fable-5-2', label: 'Fable 5.2', role: 'fable' },
+  { id: 'claude-opus-5-5', label: 'Opus 5.5', role: 'opus' },
+  { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', role: 'sonnet' },
+  { id: 'claude-haiku-5-5', label: 'Haiku 5.5', role: 'haiku' },
+] as const;
+export type SessionModelId = (typeof SESSION_MODELS)[number]['id'];
+export const SESSION_MODEL_IDS = SESSION_MODELS.map((m) => m.id) as [SessionModelId, ...SessionModelId[]];
+// The levels `claude --effort` accepted in Claude Code 2.1.345 (its --help, read 2026-12-11). A launch also
+// checks the installed program's own --help before passing one.
+export const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type EffortLevel = (typeof EFFORT_LEVELS)[number];
+
 export const Settings = z.object({
   defaultModel: z.enum(MODEL_IDS).default('claude-sonnet-5-5'),
   capUsd: z.number().min(0.01).max(10).default(1), // hard ceiling for one model call
@@ -595,7 +612,7 @@ export const SESSION_STATUSES = ['Running', 'Completed', 'Failed', 'Cancelled', 
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
 export const LaunchInput = z.object({
-  model: z.enum(MODEL_IDS).optional(), // defaults by resource profile
+  model: z.enum(SESSION_MODEL_IDS).optional(), // defaults by resource profile; the session list since M3
   permissionMode: z.enum(['acceptEdits', 'plan']).default('acceptEdits'),
   budgetUsd: z.number().min(0.05).max(50),
   maxMinutes: z.number().int().min(1).max(240),
@@ -647,6 +664,8 @@ export interface Session {
   role: 'single' | 'unit' | 'verify'; // single = launched on its own (Phase 5); the others belong to an orchestrated run
   unitId: string | null;
   folder: string | null; // the worktree it ran in; null = the project's own folder
+  reportedModel: string | null; // (M3) the model the session's opening event named; null = not reported (show `model` as configured, unverified)
+  effort: string | null; // (M3) the --effort level passed; null = Claude Code's default
 }
 
 export const SESSION_EVENT_KINDS = ['started', 'text', 'tool', 'agent', 'notice', 'ended'] as const;
@@ -673,7 +692,7 @@ export const UNIT_STATUSES = ['Pending', 'Running', 'Verifying', 'Completed', 'F
 export type UnitStatus = (typeof UNIT_STATUSES)[number];
 
 export const RunInput = z.object({
-  model: z.enum(MODEL_IDS).optional(), // defaults by resource profile; one model for every unit
+  model: z.enum(SESSION_MODEL_IDS).optional(), // defaults by resource profile; one model for every unit; the session list since M3
   budgetUsd: z.number().min(0.05).max(50), // for the whole run; divided equally among the units
   maxMinutes: z.number().int().min(1).max(240), // for the whole run
   exclude: z.array(text(100)).max(20).default([]), // planned units the user removed before starting
@@ -729,6 +748,15 @@ export interface RunUnit {
   session: Session | null;
   verification: Session | null; // the read-only review, if one ran
   verificationNote: string; // why no review ran, when none did
+  // (M3) A unit started for a workflow stage. Null and defaults for a Phase 6 unit.
+  stageId: string | null;
+  model: string | null; // null = the run's model
+  effort: string | null;
+  access: 'edit' | 'read-only';
+  unitBase: string | null; // the commit its branch started from; null = the run's
+  continuesUnit: string | null; // the earlier unit whose worktree and branch it carried on
+  carriedTo: string | null; // the later unit that carried this one's worktree and branch on
+  credentialId: string | null; // the managed agent credential issued at its launch (never the token)
 }
 
 export interface Run {
@@ -749,6 +777,7 @@ export interface Run {
   costUsd: number | null; // the sum of what its sessions reported; null when none has reported
   costUnreported: number; // ended sessions that reported no cost; nothing is estimated for them
   units: RunUnit[];
+  workflowId: string | null; // (M3) a stage run: units are added one stage launch at a time
 }
 
 // Read from Git when viewed; nothing here is stored.
@@ -1095,4 +1124,78 @@ export interface NoteView extends SharedNote {
   // agent credential issued for a managed session or for one the Director registered by hand (manual, external).
   via: 'interim-log' | 'director' | 'managed' | 'manual';
   mention: boolean; unread: boolean; // for the reader asking
+}
+
+// ---------- Stage orchestration (M3): stage assignments, stage launches, notifications ----------
+// A stage is carried out by a unit of the workflow's stage run, launched by the Director, or by a session the
+// Director starts by hand. The Director approves who does it, how and with what, as a stage assignment tied to
+// the stage's revision. Nothing here starts a session by itself, and nothing advances a stage when a session ends.
+const gitRefInput = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9._\/~^-]{0,199}$/, 'A commit, tag or branch name.');
+export const StageAssignmentInput = z.object({
+  execution: z.enum(['managed', 'manual']), // managed: Mission Control launches it; manual: the Director starts a session by hand
+  access: z.enum(['edit', 'read-only']), // read-only: no file of the project is changed; only the stage's own report may be written
+  assignmentId: z.string().uuid(), // the mission whose hooks and scope the unit runs under
+  agentId: z.string().regex(/^[a-z][a-z0-9-]{1,80}$/).optional(), // one the factory recommends for that mission
+  model: z.enum(SESSION_MODEL_IDS).optional(), // required for managed execution
+  effort: z.enum(EFFORT_LEVELS).optional(),
+  files: z.array(text(500).min(1)).max(200).default([]), // edit access: the files the unit may change, from the mission's accepted files
+  baseCommit: gitRefInput.optional(), // the confirmed snapshot to start from; resolved to a commit when approved
+  reason: text(2000).min(1),
+  approved: z.literal(true, { error: 'Approve the stage assignment to record it.' }),
+}).strict();
+export const StageLaunchInput = z.object({
+  budgetUsd: z.number().min(0.05).max(50),
+  maxMinutes: z.number().int().min(1).max(240),
+  continueFrom: z.string().uuid().optional(), // an earlier unit whose worktree and branch this one carries on, after its checks pass
+  acknowledged: z.literal(true, { error: 'Confirm the stage, the model, the limits and the changes to the repository before launching.' }),
+}).strict();
+export const NotificationSettingsPatch = z.object({ desktop: z.boolean() }).strict();
+
+export interface StageAssignment {
+  id: string; stageId: string; stageRevision: number; execution: 'managed' | 'manual'; access: 'edit' | 'read-only';
+  assignmentId: string; agentId: string | null; model: string | null; effort: string | null; files: string[];
+  baseCommit: string | null; reason: string; approvedBy: 'director'; approvedAt: string; supersededAt: string | null;
+  current: boolean; // tied to the stage's present revision and not superseded
+}
+export interface ContinuityCheck { label: string; ok: boolean; detail: string }
+export interface StageLaunchPlan {
+  stageId: string; stageKey: string; ownerKey: string; stageStatus: StageStatus; revision: number;
+  problems: string[]; // each refuses the launch until it is resolved
+  assignment: StageAssignment | null;
+  recommendedModel: { id: SessionModelId; from: string } | null; // from the owner's stated preference; a preference, never applied by itself
+  model: { id: string; label: string; status: 'reported' | 'unverified'; lastReportedAt: string | null } | null;
+  effort: string | null;
+  access: 'edit' | 'read-only' | null;
+  files: string[]; // the only files the unit's hooks allow it to change
+  permissionMode: 'acceptEdits';
+  baseCommit: string | null;
+  branch: string | null; // the pattern for a new branch, or the branch carried on
+  continuation: { unitId: string; branch: string; worktree: string; headCommit: string | null; uncommitted: string[]; checks: ContinuityCheck[] } | null;
+  continuable: { unitId: string; stageKey: string; branch: string; endedAt: string | null }[]; // earlier units of this owner that could be carried on
+  concurrency: { active: number; cap: number; profile: string };
+  allowedCommands: string[];
+  prompt: string; // exactly what is sent, without any credential
+  command: string[]; // the program and arguments; the credential is only ever in the session's environment
+  credential: string;
+  costNote: string;
+}
+export const NOTIFICATION_KINDS = ['permission', 'session_finished', 'session_stopped', 'stage_partial', 'stage_blocked', 'stage_completion', 'stage_check_failed'] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+export interface Notification {
+  id: string; workflowId: string | null; projectId: string; kind: NotificationKind; at: string;
+  stageId: string | null; stageKey: string; ownerKey: string; stageRevision: number | null; status: string;
+  sessionId: string | null; unitId: string | null; title: string; body: string;
+  details: { blockers?: string; report?: string; resetSafe?: boolean; checks?: ContinuityCheck[]; problems?: string[]; denials?: { tool: string; target: string }[]; blocked?: number; reason?: string };
+  readAt: string | null; acknowledgedAt: string | null;
+  // Reported apart from the in-app record, which always stays. 'handed-to-os' means macOS accepted the request,
+  // not that anyone saw it.
+  desktop: { state: 'not-sent' | 'handed-to-os' | 'failed'; at: string | null; detail: string };
+}
+export interface ClaudeCapabilities {
+  checkedAt: string; program: string; version: string | null;
+  flags: { model: boolean; effort: boolean; maxBudget: boolean };
+  effortLevels: string[];
+  auth: { loggedIn: boolean | null; method: string | null; provider: string | null; subscription: string | null }; // nothing else from `auth status` is kept
+  costNote: string;
+  problems: string[];
 }

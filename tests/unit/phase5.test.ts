@@ -133,7 +133,8 @@ describe('launching', () => {
 
     // The user's confirmation, a budget and a time limit are all required, and only the two safe modes exist.
     for (const bad of [{ ...LAUNCH, acknowledged: false }, { budgetUsd: 1, maxMinutes: 5 }, { ...LAUNCH, budgetUsd: 0 }, { ...LAUNCH, budgetUsd: 500 }, { ...LAUNCH, maxMinutes: 0 },
-      { ...LAUNCH, permissionMode: 'bypassPermissions' }, { ...LAUNCH, model: 'claude-opus-5-5' }, { ...LAUNCH, extra: 1 }]) {
+      // Since M3 a session may use any model of the session list (Opus included, Director 2026-12-11); one outside it is still refused.
+      { ...LAUNCH, permissionMode: 'bypassPermissions' }, { ...LAUNCH, model: 'claude-opus-4' }, { ...LAUNCH, model: 'opus' }, { ...LAUNCH, extra: 1 }]) {
       expect((await api('POST', `/api/assignments/${m.id}/sessions`, bad)).status, JSON.stringify(bad)).toBe(400);
     }
     expect((await api('GET', `/api/assignments/${m.id}/sessions`)).json).toEqual([]);
@@ -279,7 +280,7 @@ describe('after sessions', () => {
     await ended((await api('POST', `/api/assignments/${crash.id}/sessions`, LAUNCH)).json.id);
 
     const h = (await api('POST', '/api/handoffs', { projectId, assignmentId: m.id, kind: 'final', title: 'Final' })).json;
-    expect(h.sections.resources).toMatch(/^- Session started \S+: Completed, model claude-sonnet-5-5, \d+ s, 4 turns, \$0\.0123 reported by Claude Code against a limit of \$1\.50, 3330 input and 70 output tokens \(from a session record\)$/);
+    expect(h.sections.resources).toMatch(/^- Session started \S+: Completed, model claude-sonnet-5-5 configured, but the session reported claude-haiku-5-5, \d+ s, 4 turns, \$0\.0123 reported by Claude Code against a limit of \$1\.50, 3330 input and 70 output tokens \(from a session record\)$/);
     expect(h.sections.changedFiles).toBe('- `src/reports.tsx` (an edit a session reported as done; changes made by shell commands are not listed) (from a session record)'); // the refused edit of src/other.ts is not listed
     expect(h.sections.agents).toMatch(/^- `regression-controller` was started in the session of \S+ \(from a session record\)$/);
     expect(h.sections.deviations).toBe('');

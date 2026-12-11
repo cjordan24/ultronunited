@@ -207,7 +207,7 @@ test('a final handoff starts with what the session reported, and claims nothing 
   await form.getByLabel('Linked assignment').selectOption({ label: 'Session mission' });
   await form.getByRole('button', { name: 'Create handoff' }).click();
   await expect(page).toHaveURL(/#\/field\/memory\/handoff\/[0-9a-f-]+$/);
-  await expect(page.getByLabel('Resource usage')).toHaveValue(/Completed, model claude-haiku-5-5, \d+ s, 4 turns, \$0\.0123 reported by Claude Code against a limit of \$0\.50, 3330 input and 70 output tokens \(from a session record\)/);
+  await expect(page.getByLabel('Resource usage')).toHaveValue(/Completed, model claude-haiku-5-5 \(reported by the session\), \d+ s, 4 turns, \$0\.0123 reported by Claude Code against a limit of \$0\.50, 3330 input and 70 output tokens \(from a session record\)/);
   await expect(page.getByLabel('Changed files')).toHaveValue(/^- `src\/reports\.tsx` .*\(from a session record\)$/);
   await expect(page.getByLabel('Agent assignments')).toHaveValue(/`regression-controller` was started in the session/);
   await expect(page.getByLabel('Actual completed work')).toHaveValue('');

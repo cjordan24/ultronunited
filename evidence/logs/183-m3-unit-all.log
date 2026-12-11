@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United/ultron-task-manager
+
+
+ Test Files  14 passed (14)
+      Tests  206 passed (206)
+   Start at  01:30:02
+   Duration  20.08s (tests 85%, import 13%, transform 2%)
+

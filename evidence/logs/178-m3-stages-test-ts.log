@@ -1,0 +1,34 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United/ultron-task-manager
+
+ ❯ tests/unit/stages.test.ts (16 tests | 1 failed) 13131ms
+   ❯ notifications (5)
+     × keep their content; read and acknowledged are each recorded once 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/stages.test.ts > notifications > keep their content; read and acknowledged are each recorded once
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ tests/unit/stages.test.ts:457:130
+    455|     expect(() => app.db.prepare('UPDATE notifications SET title = ? WH…
+    456|     expect(() => app.db.prepare('UPDATE notifications SET read_at = ? …
+    457|     expect(() => app.db.prepare('UPDATE notification_deliveries SET ou…
+       |                                                                                                                                  ^
+    458|     const unread = (await api('GET', `/api/notifications?workflowId=${…
+    459|     expect(unread.some((x: any) => x.id === n.id)).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 passed (16)
+   Start at  01:26:11
+   Duration  13.75s (tests 97%, import 2%, transform 1%)
+
