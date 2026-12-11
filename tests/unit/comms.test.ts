@@ -184,6 +184,11 @@ describe('notes', () => {
     expect(done.json.note).toMatchObject({ resolution: 'resolved', resolutionBy: 'agent:A' });
     expect((await api('GET', `/api/workflows/${workflowId}/notes?open=1&kind=blocker`)).json).toEqual([]);
     expect((await api('POST', `/api/workflows/${workflowId}/notes/${blocker.id}/resolve`, { state: 'open', reason: 'Not settled yet' })).json).toMatchObject({ resolution: 'open', resolutionBy: 'director' });
+    // An entry addressed to ALL: not even its author resolves it; the Director does (decision 2026-12-11).
+    const open = (await as('C').post('/api/agent/notes', { stage: 'C1', kind: 'question', message: 'Who owns the footer?', idempotencyKey: key() })).json.note;
+    expect((await as('C').post(`/api/agent/notes/${open.id}/resolve`, { state: 'resolved', reason: 'answered' })).json.error).toMatch(/addressed to ALL is resolved by the Director/);
+    expect((await as('A').post(`/api/agent/notes/${open.id}/resolve`, { state: 'resolved', reason: 'answered' })).status).toBe(403);
+    expect((await api('POST', `/api/workflows/${workflowId}/notes/${open.id}/resolve`, { state: 'resolved', reason: 'A owns it' })).json.resolutionBy).toBe('director');
     const update = (await as('A').get('/api/agent/notes?kind=update&limit=1')).json[0];
     expect((await as('A').post(`/api/agent/notes/${update.id}/resolve`, { state: 'resolved', reason: 'x' })).status).toBe(400);
     expect(() => app.db.prepare('UPDATE note_resolutions SET reason = ?').run('changed')).toThrow(/append-only/);

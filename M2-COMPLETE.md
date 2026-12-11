@@ -49,6 +49,7 @@ No paid session was started, nothing was pushed, and Vercel, CodeStar, `cloud/` 
 | 173 | `comms.test.ts` after adding the `via` labels | 16 passed |
 | 174 | typecheck (final) | pass |
 | 175 | `phase3.test.ts` + `comms.test.ts` (installer and hooks) | 35 passed |
+| 176 | `comms.test.ts` after decision 3 (ALL entries resolved by the Director) | 16 passed; removing the rule fails 1 (mutation check, not recorded) |
 
 The `comms.test.ts` tests cover:
 - tokens absent from the database files, audit and exports;
@@ -108,6 +109,14 @@ The `comms.test.ts` tests cover:
 1. **Credential lifetime:** 24 hours by default, 720 at most. Keep these values, or set others?
 2. **Managed sessions and credentials:** in M3, should Mission Control issue a credential when you press Launch, scoped to that unit's owner and revoked when the session ends? I recommend this: the token would only ever exist in the session's environment.
 3. **Who may resolve an entry:** its author, the owner it was addressed to, or the Director. Should entries addressed to ALL be resolvable only by their author and the Director? That is how it works now.
+
+## Director decisions (2026-12-11): M2 approved
+
+1. **Credential lifetime:** kept at 24 hours by default, 720 at most.
+2. **Managed sessions and credentials:** approved for M3. Launch issues a `managed` credential scoped to the unit's owner. It exists only in the session's environment and is revoked when the session ends.
+3. **Who may resolve an entry:**
+   - An entry addressed to ALL is resolved by the Director only, until the Director confirms that resolution by its author works. This is built and tested (run #176).
+   - An entry addressed to one owner may still be resolved by its author, by that owner, or by the Director. Say if you want those limited to the Director too.
 
 ## Next stage: M3 (do not start without authorization)
 

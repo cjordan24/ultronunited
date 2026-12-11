@@ -207,6 +207,9 @@ export function resolveNote(db: DB, workflowId: string, noteId: string, who: str
   return db.transaction(() => {
     const n = noteView(db, workflowId, noteId, who);
     if (n.resolution === null) throw new HttpError(400, `A ${n.kind} entry is not something to resolve.`);
+    // Director decision 2026-12-11: an entry addressed to ALL is resolved by the Director only, until the Director has
+    // confirmed that resolution by its author works. An entry addressed to one owner: the Director, its author or that owner.
+    if (who !== 'DIRECTOR' && n.recipient === 'ALL') throw new HttpError(403, 'An entry addressed to ALL is resolved by the Director.');
     if (who !== 'DIRECTOR' && who !== n.author && who !== n.recipient) throw new HttpError(403, 'Only the Director, the entry\'s author or the owner it was addressed to can resolve it.');
     if (n.resolution === input.state) throw new HttpError(409, `It is already ${input.state}.`);
     db.prepare('INSERT INTO note_resolutions (workflow_id, note_id, at, actor, state, reason) VALUES (?, ?, ?, ?, ?, ?)').run(workflowId, noteId, now(), who === 'DIRECTOR' ? 'director' : `agent:${who}`, input.state, input.reason);

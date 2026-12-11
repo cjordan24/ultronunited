@@ -12,7 +12,8 @@ Code: `server/comms.ts` (new), migration 12 in `server/db.ts`, the M2 block in `
     - `managed`: for a session Mission Control will start (M3).
     - `manual`: for a Claude Desktop or CLI session the Director starts by hand.
   - It has an expiry (1 to 720 hours, default 24) and can be revoked.
-  - The token (`mct_` plus 43 characters) is returned **once**, when it is issued. Only its SHA-256 hash is stored.
+    - Lifetime: 24 hours by default, 720 at most (Director, 2026-12-11).
+- The token (`mct_` plus 43 characters) is returned **once**, when it is issued. Only its SHA-256 hash is stored.
   - It is sent as `Authorization: Bearer <token>`.
   - A missing, unknown, expired or revoked credential gets `401`.
 - The server decides who is calling. Agent request bodies are strict Zod objects, so a body that carries `actor`, `author`, `agent` or any field not listed below is refused with `400`, never read.
@@ -41,7 +42,7 @@ The M1 routes still cover verifying, deferring, reopening, gates and stage statu
 | `GET /api/agent/notes` | same query as the Director's | The whole workflow log. `mentions` and `unread` mean entries addressed to this owner. |
 | `POST /api/agent/notes` | `{stage, kind, message, to?, task?, evidence?, ref?, idempotencyKey}` | `stage` must be one of the owner's own stages. A `correction` must name (`ref`) one of the owner's own entries. |
 | `POST /api/agent/notes/read` | `{upTo}` | Moves the owner's own read position forward. |
-| `POST /api/agent/notes/:noteId/resolve` | `{state, reason, idempotencyKey?}` | The caller is the entry's author or the owner it was addressed to. Only blockers, questions, dependencies and proposals can be resolved. |
+| `POST /api/agent/notes/:noteId/resolve` | `{state, reason, idempotencyKey?}` | The entry is addressed to one owner, and the caller is its author or that owner. An entry addressed to ALL is resolved by the Director only (decision 2026-12-11, until the Director confirms that resolution by the author works). Only blockers, questions, dependencies and proposals can be resolved. |
 | `POST /api/agent/tasks/:key/status` | `{status, evidence?, reason?, idempotencyKey}` | The task is the owner's and its stage is `ready`, `running`, `blocked` or `partial`. The transition must be one M1 allows (`NEXT` in `tasks.ts`). `ready_for_verification` needs evidence. Sending `ready_for_verification` again with new evidence updates the evidence and records the change. `verified` and `deferred` get `403`. A task the Director has verified cannot be moved by the agent. |
 | `POST /api/agent/stages/:key/report` | `{status: 'complete'\|'partial'\|'blocked', reportPath, summary, resetSafe, reason?, idempotencyKey}` | The stage is the owner's and is `running`, `blocked` or `partial`. The report path goes into the stage record and the reset-safe flag is set. A completion entry addressed to DIRECTOR is appended. `complete` moves the stage to `awaiting_approval`, and only when `completionProblems` finds nothing: required tasks verified or deferred, a report recorded, reset safe. Otherwise it gets `409` and nothing is kept. `partial` and `blocked` need a reason. |
 
@@ -110,7 +111,7 @@ mc-agent read --upto <seq>
 
 Mission Control records no telemetry for a manual session: no tokens, cost, model or tool events. Its notes are labelled `via: manual`, and its claims stay claims until the Director verifies them.
 
-Passing a managed session's credential into its environment is part of M3, which owns `sessions.ts` and `runs.ts`. M2 adds nothing to how sessions start.
+Passing a managed session's credential into its environment is part of M3, which owns `sessions.ts` and `runs.ts`. M2 adds nothing to how sessions start. Approved for M3 (Director, 2026-12-11): Mission Control issues a `managed` credential when the Director presses Launch, scoped to that unit's owner, held only in the session's environment and revoked when the session ends.
 
 ## Limits (not a sandbox)
 
