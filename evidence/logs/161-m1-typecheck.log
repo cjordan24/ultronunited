@@ -1,0 +1,4 @@
+
+> codestar-mission-control@0.6.1 typecheck
+> tsc --noEmit
+

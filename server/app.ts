@@ -29,6 +29,8 @@ import * as sessions from './sessions.ts';
 import { getInstallRow, install, planInstall, refresh, uninstall } from './install.ts';
 import { assignmentMarkdown, claudeCodePrompt, handoffMarkdown } from './render.ts';
 import * as store from './store.ts';
+import * as tasks from './tasks.ts';
+import { GateInput, GateRevokeInput, ImportConfirm, ImportInput, StageRecordPatch, StageStatusInput, TaskDependencyInput, TaskStatusInput } from '../shared/schemas.ts';
 
 interface Ctx {
   db: DB;
@@ -256,6 +258,28 @@ const routes: Route[] = [
   ['GET', new RegExp(`^/api/proposals/${ID}/exchange\\.md$`), ({ db, params }) => file(`exchange-${slug(planner.getProposal(db, params[0]).title)}.md`, 'text/markdown', planner.exchangeMarkdown(db, params[0]))],
   ['POST', new RegExp(`^/api/proposals/${ID}/approve$`), ({ db, params, body }) => { ApproveInput.parse(body); return planner.approve(db, params[0]); }],
   ['POST', new RegExp(`^/api/proposals/${ID}/outcome$`), ({ db, params }) => planner.recordOutcome(db, params[0])],
+
+  // ---------- Task manager (M1): workflows, stages, tasks, gates, the shared log, checklist import ----------
+  // Every write here is the Director's (the local user's). Agents get their own scoped route in M2.
+  ['GET', new RegExp(`^/api/projects/${ID}/workflows$`), ({ db, params }) => tasks.listWorkflows(db, params[0])],
+  ['POST', new RegExp(`^/api/projects/${ID}/workflows/import/preview$`), ({ db, params, body }) => tasks.previewImport(db, params[0], ImportInput.parse(body))],
+  ['POST', new RegExp(`^/api/projects/${ID}/workflows/import$`), ({ db, params, body }) => tasks.confirmImport(db, params[0], ImportConfirm.parse(body))],
+  ['GET', new RegExp(`^/api/workflows/${ID}$`), ({ db, params }) => tasks.getWorkflow(db, params[0])],
+  ['GET', new RegExp(`^/api/workflows/${ID}/imports$`), ({ db, params }) => tasks.listImports(db, params[0])],
+  ['GET', new RegExp(`^/api/workflows/${ID}/notes$`), ({ db, params, query }) => tasks.listNotes(db, params[0], {
+    stage: query.get('stage') ?? undefined, author: query.get('author') ?? undefined, kind: query.get('kind') ?? undefined, limit: query.has('limit') ? Number(query.get('limit')) || undefined : undefined,
+  })],
+  ['GET', new RegExp(`^/api/workflows/${ID}/export/checklist/([A-Z])\\.md$`), ({ db, params }) => { const c = tasks.checklistMarkdown(db, params[0], params[1]); return file(c.name, 'text/markdown', c.content); }],
+  ['GET', new RegExp(`^/api/workflows/${ID}/export/shared-log\\.md$`), ({ db, params }) => file('SHARED-AGENT-LOG.md', 'text/markdown', tasks.sharedLogMarkdown(db, params[0]))],
+  ['GET', new RegExp(`^/api/workflows/${ID}/export/handoff\\.md$`), ({ db, params }) => file('PROJECT-HANDOFF.md', 'text/markdown', tasks.workflowHandoffMarkdown(db, params[0]))],
+  ['GET', new RegExp(`^/api/tasks/${ID}/history$`), ({ db, params }) => tasks.taskHistory(db, params[0])],
+  ['POST', new RegExp(`^/api/tasks/${ID}/status$`), ({ db, params, body }) => tasks.setTaskStatus(db, params[0], TaskStatusInput.parse(body))],
+  ['POST', new RegExp(`^/api/tasks/${ID}/dependencies$`), ({ db, params, body }) => tasks.addTaskDependency(db, params[0], TaskDependencyInput.parse(body).dependsOn)],
+  ['GET', new RegExp(`^/api/stages/${ID}/history$`), ({ db, params }) => tasks.stageHistory(db, params[0])],
+  ['POST', new RegExp(`^/api/stages/${ID}/status$`), ({ db, params, body }) => tasks.setStageStatus(db, params[0], StageStatusInput.parse(body))],
+  ['PATCH', new RegExp(`^/api/stages/${ID}/record$`), ({ db, params, body }) => tasks.patchStageRecord(db, params[0], StageRecordPatch.parse(body))],
+  ['POST', new RegExp(`^/api/stages/${ID}/gates$`), ({ db, params, body }) => tasks.approveGate(db, params[0], GateInput.parse(body))],
+  ['POST', new RegExp(`^/api/gates/${ID}/revoke$`), ({ db, params, body }) => tasks.revokeGate(db, params[0], GateRevokeInput.parse(body).reason)],
 ];
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);

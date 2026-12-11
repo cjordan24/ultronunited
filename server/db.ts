@@ -433,6 +433,157 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE program_nodes ADD COLUMN region TEXT NOT NULL DEFAULT '';
   `,
+  // 11: Task manager (M1). A workflow is one project's run of a template: owners, stages, tasks with the IDs
+  // their checklists gave them, dependencies, the Director's gates, an append-only history of every status
+  // change, the shared log's entries and each confirmed import with its raw files. Nothing existing changes.
+  `
+  CREATE TABLE workflows (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    assignment_id TEXT REFERENCES assignments(id) ON DELETE SET NULL,
+    template TEXT NOT NULL,
+    template_revision INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    log_preamble TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (project_id, template, template_revision)
+  );
+  CREATE TABLE workflow_owners (
+    workflow_id TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    editor TEXT NOT NULL,
+    preferred_model TEXT NOT NULL DEFAULT '',
+    branch TEXT NOT NULL DEFAULT '',
+    source_file TEXT NOT NULL,
+    agent_id TEXT,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (workflow_id, key)
+  );
+  CREATE TABLE workflow_stages (
+    id TEXT PRIMARY KEY,
+    workflow_id TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    owner_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','ready','running','blocked','partial','awaiting_approval','complete')),
+    revision INTEGER NOT NULL DEFAULT 1,
+    reset_safe INTEGER NOT NULL DEFAULT 0,
+    required_reports TEXT NOT NULL DEFAULT '[]',
+    record TEXT NOT NULL DEFAULT '[]',
+    assignment_id TEXT REFERENCES assignments(id) ON DELETE SET NULL,
+    run_id TEXT REFERENCES runs(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (workflow_id, key)
+  );
+  CREATE TABLE stage_dependencies (
+    stage_id TEXT NOT NULL REFERENCES workflow_stages(id) ON DELETE CASCADE,
+    depends_on TEXT NOT NULL REFERENCES workflow_stages(id) ON DELETE CASCADE,
+    PRIMARY KEY (stage_id, depends_on),
+    CHECK (stage_id <> depends_on)
+  );
+  CREATE TABLE workflow_tasks (
+    id TEXT PRIMARY KEY,
+    workflow_id TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    stage_id TEXT NOT NULL REFERENCES workflow_stages(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    required INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'not_started' CHECK (status IN ('not_started','in_progress','blocked','ready_for_verification','verified','deferred')),
+    evidence TEXT NOT NULL DEFAULT '',
+    status_reason TEXT NOT NULL DEFAULT '',
+    run_id TEXT REFERENCES runs(id) ON DELETE SET NULL,
+    unit_id TEXT REFERENCES run_units(id) ON DELETE SET NULL,
+    session_id TEXT REFERENCES sessions(id) ON DELETE SET NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (workflow_id, key)
+  );
+  CREATE INDEX workflow_tasks_stage ON workflow_tasks(stage_id, position);
+  CREATE TABLE task_dependencies (
+    task_id TEXT NOT NULL REFERENCES workflow_tasks(id) ON DELETE CASCADE,
+    depends_on TEXT NOT NULL REFERENCES workflow_tasks(id) ON DELETE CASCADE,
+    PRIMARY KEY (task_id, depends_on),
+    CHECK (task_id <> depends_on)
+  );
+  CREATE TABLE workflow_imports (
+    id TEXT PRIMARY KEY,
+    workflow_id TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    confirmed_by TEXT NOT NULL CHECK (confirmed_by = 'director'),
+    source_hash TEXT NOT NULL,
+    files TEXT NOT NULL,
+    summary TEXT NOT NULL
+  );
+  CREATE TABLE task_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id TEXT NOT NULL REFERENCES workflow_tasks(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL CHECK (actor IN ('director','import','mission-control') OR actor LIKE 'agent:%'),
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    evidence TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    import_id TEXT REFERENCES workflow_imports(id) ON DELETE SET NULL
+  );
+  CREATE INDEX task_events_task ON task_events(task_id, id);
+  CREATE TABLE stage_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    stage_id TEXT NOT NULL REFERENCES workflow_stages(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL CHECK (actor IN ('director','import','mission-control') OR actor LIKE 'agent:%'),
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    reason TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX stage_events_stage ON stage_events(stage_id, id);
+  CREATE TABLE stage_gates (
+    id TEXT PRIMARY KEY,
+    stage_id TEXT NOT NULL REFERENCES workflow_stages(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('start','complete')),
+    stage_revision INTEGER NOT NULL,
+    candidate TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL,
+    approved_by TEXT NOT NULL CHECK (approved_by = 'director'),
+    approved_at TEXT NOT NULL,
+    revoked_at TEXT,
+    revoked_reason TEXT
+  );
+  CREATE TABLE workflow_notes (
+    workflow_id TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    at TEXT NOT NULL,
+    author TEXT NOT NULL,
+    author_verified INTEGER NOT NULL DEFAULT 0,
+    stage_key TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('update','question','dependency','blocker','proposal','decision','completion','correction')),
+    recipient TEXT NOT NULL DEFAULT 'ALL',
+    task_key TEXT NOT NULL DEFAULT '',
+    evidence TEXT NOT NULL DEFAULT '',
+    ref_id TEXT,
+    body TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('interim-log','api')),
+    import_id TEXT REFERENCES workflow_imports(id) ON DELETE SET NULL,
+    idempotency_key TEXT UNIQUE,
+    PRIMARY KEY (workflow_id, id),
+    UNIQUE (workflow_id, seq)
+  );
+  -- History is appended, never rewritten. Rows go only when their workflow is deleted with its project.
+  CREATE TRIGGER task_events_append_only BEFORE UPDATE ON task_events BEGIN SELECT RAISE(ABORT, 'task history is append-only'); END;
+  CREATE TRIGGER stage_events_append_only BEFORE UPDATE ON stage_events BEGIN SELECT RAISE(ABORT, 'stage history is append-only'); END;
+  CREATE TRIGGER workflow_notes_append_only BEFORE UPDATE ON workflow_notes BEGIN SELECT RAISE(ABORT, 'shared log entries are append-only; post a correction'); END;
+  CREATE TRIGGER workflow_imports_append_only BEFORE UPDATE ON workflow_imports BEGIN SELECT RAISE(ABORT, 'imports are append-only'); END;
+  -- A gate changes once: from approved to revoked, with a reason. Nothing else about it can change.
+  CREATE TRIGGER stage_gates_revoke_only BEFORE UPDATE ON stage_gates
+    WHEN OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL OR NEW.revoked_reason IS NULL
+      OR NEW.id IS NOT OLD.id OR NEW.stage_id IS NOT OLD.stage_id OR NEW.kind IS NOT OLD.kind OR NEW.stage_revision IS NOT OLD.stage_revision
+      OR NEW.candidate IS NOT OLD.candidate OR NEW.reason IS NOT OLD.reason OR NEW.approved_by IS NOT OLD.approved_by OR NEW.approved_at IS NOT OLD.approved_at
+    BEGIN SELECT RAISE(ABORT, 'a gate can only be revoked, once, with a reason'); END;
+  `,
 ];
 
 export function openDb(file: string): DB {

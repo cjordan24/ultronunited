@@ -950,3 +950,94 @@ export interface ScreensView {
   screens: ScreenEntry[];
   onDiskNotCollected: number;
 }
+
+// ---------- Task manager (M1): workflows, stages, tasks, gates, the shared log, checklist import ----------
+// A workflow is one project's run of a template (United is the first). Its stages and tasks keep the
+// IDs their checklists gave them. Status changes are kept as an append-only history; the current
+// status is a convenience copy of the newest entry. A gate is the Director's approval record, never a box.
+export const TASK_STATUSES = ['not_started', 'in_progress', 'blocked', 'ready_for_verification', 'verified', 'deferred'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  not_started: 'Not started', in_progress: 'In progress', blocked: 'Blocked', ready_for_verification: 'Ready for verification', verified: 'Verified complete', deferred: 'Deferred',
+};
+export const STAGE_STATUSES = ['pending', 'ready', 'running', 'blocked', 'partial', 'awaiting_approval', 'complete'] as const;
+export type StageStatus = (typeof STAGE_STATUSES)[number];
+export const STAGE_STATUS_LABELS: Record<StageStatus, string> = {
+  pending: 'Pending', ready: 'Ready', running: 'Running', blocked: 'Blocked', partial: 'Partial', awaiting_approval: 'Awaiting approval', complete: 'Complete',
+};
+// `decision` is the one internal kind; it is shown as "Decision Record". The interim writer's `decision-record` is normalized on import.
+export const NOTE_KINDS = ['update', 'question', 'dependency', 'blocker', 'proposal', 'decision', 'completion', 'correction'] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];
+export const NOTE_KIND_LABELS: Record<NoteKind, string> = {
+  update: 'Update', question: 'Question', dependency: 'Dependency', blocker: 'Blocker', proposal: 'Proposal', decision: 'Decision Record', completion: 'Completion', correction: 'Correction',
+};
+export const GATE_KINDS = ['start', 'complete'] as const;
+export type GateKind = (typeof GATE_KINDS)[number];
+
+const sourceFile = z.object({
+  name: z.string().regex(/^[A-Za-z0-9._-]{1,100}$/, 'A file name only, without a folder.'),
+  content: z.string().max(262_144),
+});
+export const ImportInput = z.object({ template: z.literal('united'), files: z.array(sourceFile).min(1).max(12) }).strict();
+export const ImportConfirm = ImportInput.extend({ previewHash: z.string().regex(/^[0-9a-f]{64}$/), confirmed: z.literal(true) }).strict();
+export const TaskStatusInput = z.object({
+  status: z.enum(TASK_STATUSES),
+  evidence: text(2000).optional(),
+  reason: text(2000).optional(),
+}).strict();
+export const TaskDependencyInput = z.object({ dependsOn: z.string().uuid() }).strict();
+export const StageStatusInput = z.object({
+  status: z.enum(['running', 'blocked', 'partial', 'awaiting_approval']).optional(),
+  reason: text(2000).optional(),
+  resetSafe: z.boolean().optional(),
+}).strict().refine((v) => v.status !== undefined || v.resetSafe !== undefined, 'Give a status, resetSafe, or both.');
+export const StageRecordPatch = z.object({
+  fields: z.array(z.object({ section: text(200), key: text(200).min(1), value: text(2000) }).strict()).min(1).max(30),
+}).strict();
+export const GateInput = z.object({
+  kind: z.enum(GATE_KINDS),
+  approved: z.literal(true),
+  reason: text(2000).min(1),
+  candidate: text(200).optional(), // what was approved, e.g. a report path or a commit
+}).strict();
+export const GateRevokeInput = z.object({ reason: text(2000).min(1) }).strict();
+
+export type Actor = 'director' | 'import' | 'mission-control' | `agent:${string}`;
+export interface RecordField { section: string; key: string; value: string; imported: string | null }
+export interface StageGate {
+  id: string; stageId: string; kind: GateKind; stageRevision: number; candidate: string; reason: string;
+  approvedBy: 'director'; approvedAt: string; revokedAt: string | null; revokedReason: string | null;
+}
+export interface ManagedTask {
+  id: string; workflowId: string; stageId: string; stageKey: string; key: string; position: number; text: string; required: boolean;
+  status: TaskStatus; evidence: string; statusReason: string; dependsOn: string[]; // task keys
+  runId: string | null; unitId: string | null; sessionId: string | null; updatedAt: string;
+}
+export interface StageCounts { total: number; verified: number; claimed: number; deferred: number; blocked: number; inProgress: number; notStarted: number }
+export interface ManagedStage {
+  id: string; workflowId: string; key: string; ownerKey: string; title: string; position: number; status: StageStatus; revision: number; resetSafe: boolean;
+  requiredReports: string[]; reportPath: string; record: RecordField[]; dependsOn: string[]; // stage keys
+  assignmentId: string | null; runId: string | null; gates: StageGate[]; counts: StageCounts; tasks: ManagedTask[]; updatedAt: string;
+}
+export interface ManagedOwner { key: string; title: string; editor: string; preferredModel: string; branch: string; sourceFile: string; agentId: string | null; position: number }
+export interface ManagedWorkflow {
+  id: string; projectId: string; assignmentId: string | null; template: string; templateRevision: number; title: string;
+  owners: ManagedOwner[]; stages: ManagedStage[]; counts: StageCounts; notes: number; imports: number; createdAt: string; updatedAt: string;
+}
+export interface ManagedWorkflowSummary { id: string; projectId: string; template: string; templateRevision: number; title: string; counts: StageCounts; createdAt: string; updatedAt: string }
+export interface TaskEvent { id: number; taskId: string; at: string; actor: string; fromStatus: TaskStatus | null; toStatus: TaskStatus; evidence: string; reason: string; importId: string | null }
+export interface StageEvent { id: number; stageId: string; at: string; actor: string; fromStatus: StageStatus | null; toStatus: StageStatus; revision: number; reason: string }
+export interface SharedNote {
+  id: string; workflowId: string; at: string; author: string; authorVerified: boolean; stageKey: string; kind: NoteKind; recipient: string;
+  taskKey: string; evidence: string; refId: string | null; body: string; source: 'interim-log' | 'api'; importId: string | null;
+}
+export interface ImportIssue { file: string; line: number | null; ref: string; message: string }
+export interface ImportChange { ref: string; what: 'create' | 'task-status' | 'task-evidence' | 'stage-status' | 'stage-record' | 'note'; from: string; to: string; note: string }
+export interface ImportPreview {
+  template: string; templateRevision: number; projectId: string; workflowId: string | null; creates: boolean;
+  sourceHash: string; previewHash: string;
+  files: { name: string; sha256: string; bytes: number; role: 'checklist' | 'index' | 'log'; owner: string | null }[];
+  counts: { tasks: number; byStage: Record<string, number>; checked: number; notes: number };
+  mappings: string[]; errors: ImportIssue[]; warnings: ImportIssue[]; conflicts: ImportIssue[]; changes: ImportChange[]; unchanged: number;
+}
+export interface ImportRecord { id: string; workflowId: string; at: string; sourceHash: string; files: { name: string; sha256: string; bytes: number }[]; changes: number; conflicts: ImportIssue[]; warnings: ImportIssue[] }
