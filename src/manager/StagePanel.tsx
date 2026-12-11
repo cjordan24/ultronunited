@@ -81,7 +81,7 @@ export function StagePanel({ wf, stage, reload }: Props) {
       ]} />
       <h3>Checklist · {plural(stage.tasks.length, 'task')}</h3>
       <ul className="tasks" aria-label={`${stage.key} checklist`}>
-        {pager.shown.map((t) => <TaskRow key={t.id} task={t} byKey={byKey} onError={setError} reload={reload} />)}
+        {pager.shown.map((t) => <TaskRow key={t.id} task={t} byKey={byKey} owners={wf.owners.map((o) => o.key)} stageOwner={stage.ownerKey} onError={setError} reload={reload} />)}
       </ul>
       <Pager {...pager} label="task page" />
       {history && history.length > 0 && (
@@ -97,7 +97,18 @@ export function StagePanel({ wf, stage, reload }: Props) {
 }
 
 // One task with the Director's decision on it. "Ready for verification" is the owner's claim, shown as one.
-function TaskRow({ task: t, byKey, onError, reload }: { task: ManagedTask; byKey: Map<string, ManagedTask>; onError: (e: string | null) => void; reload: () => void }) {
+function TaskRow({ task: t, byKey, owners, stageOwner, onError, reload }: { task: ManagedTask; byKey: Map<string, ManagedTask>; owners: string[]; stageOwner: string; onError: (e: string | null) => void; reload: () => void }) {
+  const holder = t.assigneeKey ?? stageOwner;
+  // The Director's reassignment: recorded in the task's history; F's tasks stay with F (the server refuses otherwise).
+  async function reassign(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    try {
+      await api('POST', `/tasks/${t.id}/assign`, { owner: f.get('owner'), reason: f.get('reason') });
+      onError(null); closeMenu(form); reload();
+    } catch (err) { onError((err as Error).message); }
+  }
   const open = t.dependsOn.filter((k) => !['verified', 'deferred'].includes(byKey.get(k)?.status ?? ''));
   async function decide(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -123,6 +134,13 @@ function TaskRow({ task: t, byKey, onError, reload }: { task: ManagedTask; byKey
           {!['verified', 'deferred'].includes(t.status) && <button className="btn" type="submit" value="deferred">Defer</button>}
           {['verified', 'deferred', 'ready_for_verification'].includes(t.status) && <button className="btn" type="submit" value="in_progress">Reopen</button>}
         </div>
+      </form>
+      <form onSubmit={reassign} aria-label={`Reassign ${t.key}`}>
+        <div className="row">
+          <Field label="Reassign to"><select name="owner" defaultValue="">{[<option key="" value="" disabled>Owner</option>, ...owners.filter((o) => o !== holder).map((o) => <option key={o} value={o}>{o}</option>)]}</select></Field>
+          <Field label="Why"><input type="text" name="reason" required maxLength={1000} /></Field>
+        </div>
+        <button className="btn" type="submit">Reassign</button>
       </form>
     </Menu>
   );

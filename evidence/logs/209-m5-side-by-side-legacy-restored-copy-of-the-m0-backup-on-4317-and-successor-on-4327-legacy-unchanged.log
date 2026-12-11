@@ -1,0 +1,60 @@
+{
+  "report": {
+    "legacy": {
+      "port": 4317,
+      "page": 200,
+      "pageIsApp": true,
+      "projects": 1,
+      "foreignHost": 200,
+      "sessionModels": 404,
+      "database": "/private/var/folders/3r/p4w0lyfs0hd9zt_8855_c43h0000gn/T/mc-side-by-side-WayJpt/legacy-data/mission-control.db"
+    },
+    "successor": {
+      "port": 4327,
+      "page": 200,
+      "pageIsApp": true,
+      "projects": 0,
+      "foreignHost": 200,
+      "sessionModels": 200,
+      "database": "/Users/chrisjordan/Desktop/Ultron United/ultron-task-manager/data/mission-control.db"
+    }
+  },
+  "legacyFingerprint": {
+    "head": "8ccfbf4e95f7f1d78cfc078b80f11d61fac52b98",
+    "remotes": 2,
+    "data": [
+      [
+        "data/mission-control.db",
+        "a18e5939f0f9f069"
+      ],
+      [
+        "data/mission-control.db-wal",
+        "10c9d4ede5a386d4"
+      ],
+      [
+        "data/mission-control.db-shm",
+        "dd0bcfe763dc65d2"
+      ]
+    ]
+  },
+  "unchanged": true,
+  "failures": [
+    "both refuse a foreign Host"
+  ]
+}
+--- legacy output ---
+
+> codestar-mission-control@0.6.1 serve
+> tsx server/index.ts
+
+CodeStar Mission Control: http://127.0.0.1:4317
+Database: /private/var/folders/3r/p4w0lyfs0hd9zt_8855_c43h0000gn/T/mc-side-by-side-WayJpt/legacy-data/mission-control.db
+
+--- successor output ---
+
+> codestar-mission-control@0.6.1 serve
+> tsx server/index.ts
+
+CodeStar Mission Control: http://127.0.0.1:4327
+Database: /Users/chrisjordan/Desktop/Ultron United/ultron-task-manager/data/mission-control.db
+

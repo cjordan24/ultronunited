@@ -32,9 +32,12 @@ async function fits(page: Page, label: string) {
   const read = () => page.evaluate(() => Math.max(document.documentElement.scrollWidth - window.innerWidth, document.documentElement.scrollHeight - window.innerHeight));
   await expect.poll(read, { message: `${label}: document larger than the viewport by (CSS px)`, timeout: 3000 }).toBeLessThanOrEqual(1);
 }
-async function decide(page: Page, key: string, evidence: string, button: string) {
+async function decideMenu(page: Page, key: string) {
   const menu = page.locator('details.menu', { has: page.locator('summary', { hasText: `Decide ${key}` }) });
   if (!(await menu.evaluate((d) => (d as HTMLDetailsElement).open))) await menu.locator('summary').click();
+}
+async function decide(page: Page, key: string, evidence: string, button: string) {
+  await decideMenu(page, key);
   const form = page.getByRole('form', { name: `Your decision on ${key}` });
   await form.getByLabel('Evidence').fill(evidence);
   await form.getByRole('button', { name: button }).click();
@@ -129,6 +132,18 @@ test('the Director approves a start, marks a task ready and verifies it; a claim
   await decide(page, 'B1.02', 'B1-INFRASTRUCTURE.md#snapshot', 'Verify');
   await expect(row.locator('.badge').first()).toHaveText('Verified complete');
   await expect(row).toContainText('B1-INFRASTRUCTURE.md#snapshot');
+  // The Director reassigns a task; F's tasks stay with F, and the refusal is shown.
+  await decideMenu(page, 'B1.03');
+  const move = page.getByRole('form', { name: 'Reassign B1.03' });
+  await move.getByLabel('Reassign to').selectOption('F');
+  await move.getByLabel('Why').fill('Integration takes it.');
+  await move.getByRole('button', { name: 'Reassign' }).click();
+  await expect(page.getByRole('alert')).toContainText('Final integration tasks stay with F');
+  await move.getByLabel('Reassign to').selectOption('C');
+  await move.getByRole('button', { name: 'Reassign' }).click();
+  const b103 = checklist.locator('li.task').filter({ has: page.locator('.task-head strong', { hasText: /^B1\.03$/ }) });
+  await expect(b103).toContainText('reassigned to C');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.locator('summary', { hasText: 'Stage history' }).click();
   await expect(page.getByRole('list', { name: 'Stage history' })).toContainText('director · pending → ready');
   await page.screenshot({ path: `${SHOTS}/desktop-stage-checklist.png` });
@@ -295,6 +310,33 @@ test('the stage and final handoffs are read from records and start nothing', asy
   await expect(page.getByRole('link', { name: 'Download Markdown' })).toHaveAttribute('href', `/api/workflows/${workflowId}/final-handoff.md`);
   await page.screenshot({ path: `${SHOTS}/desktop-final-handoff.png` });
   expect((await json(page, '/sessions')).length).toBe(before);
+});
+
+test('the Director approves a completion only once the stage awaits it; the stage then reads Complete', async ({ page }) => {
+  // Set up through the API: the Director verifies C1's tasks (the task controls are tested above), and C reports.
+  for (const t of (await stageOf(page, 'C1')).tasks) {
+    if (t.status !== 'ready_for_verification' && t.status !== 'verified') expect((await page.request.post(`/api/tasks/${t.id}/status`, { data: { status: 'ready_for_verification', evidence: `C1-FRONTEND.md#${t.key}` } })).status()).toBe(200);
+    if (t.status !== 'verified') expect((await page.request.post(`/api/tasks/${t.id}/status`, { data: { status: 'verified' } })).status()).toBe(200);
+  }
+  await open(page, stageHash('C1'));
+  await expect(page.locator('summary', { hasText: 'Approve completion' })).toHaveCount(0); // not until the owner reports
+  const cred = await (await page.request.post(`/api/workflows/${workflowId}/credentials`, { data: { owner: 'C', label: 'C completes C1', mode: 'manual' } })).json();
+  const r = await page.request.post('/api/agent/stages/C1/report', { headers: { Authorization: `Bearer ${cred.token}` }, data: { status: 'complete', reportPath: 'C1-FRONTEND.md', summary: 'Inventory and plan saved.', resetSafe: true, idempotencyKey: 'c1-complete-0001' } });
+  expect(r.status(), await r.text()).toBe(200);
+  await open(page, stageHash('C1'));
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('C1');
+  await page.locator('summary', { hasText: 'Approve completion' }).click();
+  const form = page.getByRole('form', { name: 'Approve the completion of C1' });
+  await expect(form.getByLabel('What you approve')).toHaveValue('C1-FRONTEND.md');
+  await form.getByLabel('Reason').fill('Checked the inventory and plan.');
+  await form.getByRole('button', { name: 'Record completion approval' }).click();
+  expect((await stageOf(page, 'C1')).status).toBe('awaiting_approval'); // the box is required
+  await form.getByLabel('I checked the evidence and approve C1 as complete.').check();
+  await form.getByRole('button', { name: 'Record completion approval' }).click();
+  await expect.poll(async () => (await stageOf(page, 'C1')).status).toBe('complete');
+  await expect(page.locator('.inspector header')).toContainText('Complete');
+  await expect(page.locator('summary', { hasText: 'Approve completion' })).toHaveCount(0);
+  await page.request.post(`/api/credentials/${cred.credential.id}/revoke`, { data: { reason: 'test done' } });
 });
 
 test('every task-manager view fits without the document scrolling, at every tested size, and the old addresses still resolve', async ({ page }) => {

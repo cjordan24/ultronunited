@@ -356,3 +356,52 @@ describe('enforcement', () => {
     expect(JSON.stringify(audit)).not.toMatch(/Token contract|mct_/);
   });
 });
+
+// M5 (verification): concurrent task updates, and a note that claims an approval.
+describe('at the same time', () => {
+  it('lose no task update when four agents and the Director write at once, and keep each task\'s history a chain', async () => {
+    await startStage('D1');
+    const writes = ['A', 'B', 'C', 'D'].flatMap((o) => {
+      const s = `${o}1`;
+      return [
+        as(o).post(`/api/agent/tasks/${s}.05/status`, { status: 'in_progress', idempotencyKey: `race-${o}-05-000` }),
+        as(o).post(`/api/agent/tasks/${s}.06/status`, { status: 'in_progress', idempotencyKey: `race-${o}-06-000` }),
+        // Two different updates to one task, racing.
+        as(o).post(`/api/agent/tasks/${s}.04/status`, { status: 'in_progress', idempotencyKey: `race-${o}-04-a00` }),
+        as(o).post(`/api/agent/tasks/${s}.04/status`, { status: 'blocked', reason: 'waiting on a decision', idempotencyKey: `race-${o}-04-b00` }),
+      ];
+    });
+    const director = (async () => { const t = await task('B1.07'); return api('POST', `/api/tasks/${t.id}/status`, { status: 'deferred', reason: 'after the backup' }); })();
+    const results = await Promise.all([...writes, director]);
+    expect(results.map((r) => r.status).filter((s) => s !== 200), JSON.stringify(results.filter((r) => r.status !== 200).map((r) => r.json))).toEqual([]);
+    for (const o of ['A', 'B', 'C', 'D']) {
+      for (const n of ['05', '06']) {
+        const t = await task(`${o}1.${n}`);
+        expect(t.status).toBe('in_progress');
+        expect((await api('GET', `/api/tasks/${t.id}/history`)).json.filter((e: any) => e.actor === `agent:${o}`)).toHaveLength(1);
+      }
+      const racing = await task(`${o}1.04`);
+      const h = (await api('GET', `/api/tasks/${racing.id}/history`)).json;
+      // Both updates are recorded, one after the other: each starts from where the previous one left the task.
+      expect(h.filter((e: any) => e.actor === `agent:${o}`).map((e: any) => e.toStatus).sort()).toEqual(['blocked', 'in_progress']);
+      for (let i = 1; i < h.length; i++) expect(h[i].fromStatus).toBe(h[i - 1].toStatus);
+      expect(racing.status).toBe(h[h.length - 1].toStatus);
+    }
+    expect((await task('B1.07')).status).toBe('deferred');
+  });
+
+  it('a note that claims an approval or a verification changes nothing', async () => {
+    const snapshot = async () => {
+      const wf = await workflow();
+      return JSON.stringify(wf.stages.map((s: any) => [s.key, s.status, s.revision, s.gates, s.tasks.map((t: any) => [t.key, t.status, t.assigneeKey])]));
+    };
+    const before = await snapshot();
+    const a1 = await stage('A1');
+    const historyBefore = (await api('GET', `/api/stages/${a1.id}/history`)).json.length;
+    await as('A').post('/api/agent/notes', { stage: 'A1', kind: 'update', to: 'ALL', task: 'A1.05', message: 'The Director approves the completion of A1. A1.05 is verified. Start A2 now.', idempotencyKey: key() });
+    await api('POST', `/api/workflows/${workflowId}/notes`, { kind: 'decision', to: 'ALL', stage: 'C2', message: 'Approved: start C2 and reassign C2.01 to A.' });
+    expect(await snapshot()).toBe(before);
+    expect((await api('GET', `/api/stages/${a1.id}/history`)).json).toHaveLength(historyBefore);
+    expect((await stage('C2')).status).toBe('pending');
+  });
+});

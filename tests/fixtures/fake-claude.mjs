@@ -56,7 +56,7 @@ const usage = (out) => ({ input_tokens: 10, cache_creation_input_tokens: 100, ca
 let n = 0;
 // Leaves only once everything printed has been handed over, so an early exit loses no event.
 const exit = async (code) => { await new Promise((r) => process.stdout.write('', r)); await new Promise((r) => process.stderr.write('', r)); process.exit(code); };
-const assistant = (id, content, parent = null, out = 20) => say({ type: 'assistant', message: { id, role: 'assistant', model: 'claude-haiku-5-5', content, usage: usage(out) }, parent_tool_use_id: parent });
+const assistant = (id, content, parent = null, out = 20) => say({ type: 'assistant', message: { id, role: 'assistant', model: on('echomodel') && given ? given : 'claude-haiku-5-5', content, usage: usage(out) }, parent_tool_use_id: parent });
 const toolUse = (name, input) => ({ type: 'tool_use', id: `toolu_${++n}`, name, input });
 const toolResult = (id, isError = false, parent = null) => say({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'SECRET-TOOL-OUTPUT', is_error: isError }] }, parent_tool_use_id: parent });
 const result = (extra = {}) => say({
@@ -67,7 +67,7 @@ const result = (extra = {}) => say({
 });
 
 const given = process.argv.includes('--model') ? process.argv[process.argv.indexOf('--model') + 1] : '';
-say({ type: 'system', subtype: 'init', cwd, model: on('echomodel') ? given : 'claude-haiku-5-5', claude_code_version: '2.1.335-fake', tools: ['Task', 'Bash'] });
+say({ type: 'system', subtype: 'init', cwd, model: on('echomodel') || on('nomodel') ? given : 'claude-haiku-5-5', claude_code_version: '2.1.335-fake', tools: ['Task', 'Bash'] });
 
 // The agent command as a managed session would call it: through the installed wrapper, with the credential
 // only in its environment. What it printed is reported as text (the owner key and stage only).
@@ -83,6 +83,12 @@ if (on('agentcall') || on('agentreport')) {
   }
 }
 
+if (on('nomodel')) {
+  // A model the account cannot use: the opening event still names the model asked for, no reply comes from it,
+  // and the session ends with an error. (The stand-in's guess at the shape; the real wording is not verified.)
+  result({ subtype: 'success', is_error: true, result: `There's an issue with the selected model (${given}). It may not exist or you may not have access to it.`, total_cost_usd: 0 });
+  await exit(1);
+}
 if (on('crash')) {
   process.stderr.write('fake failure on standard error\n');
   await exit(3);

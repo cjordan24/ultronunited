@@ -1,0 +1,13 @@
+shasum: legacy-source.bundle: No such file or directory
+legacy-source.bundle: FAILED open or read
+mission-control.backup.db: FAILED open or read
+raw-data/mission-control.db: FAILED open or read
+raw-data/mission-control.db-shm: FAILED open or read
+raw-data/mission-control.db-wal: FAILED open or read
+legacy-folder.tar: FAILED open or read
+shasum: mission-control.backup.db: No such file or directory
+shasum: raw-data/mission-control.db: No such file or directory
+shasum: raw-data/mission-control.db-shm: No such file or directory
+shasum: raw-data/mission-control.db-wal: No such file or directory
+shasum: legacy-folder.tar: No such file or directory
+shasum: WARNING: 6 listed files could not be read

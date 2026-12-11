@@ -350,6 +350,33 @@ describe('launching a stage', () => {
   });
 });
 
+describe('a model the account cannot use', () => {
+  it('ends the unit as failed with Claude Code\'s words, keeps the model unverified, revokes the credential and moves nothing', async () => {
+    const was = (await stage('D1')).status;
+    const sessions = sessionsCount();
+    await assign('D1', { model: 'claude-fable-5-2', reason: 'FAKE:nomodel' });
+    const r = await launch('D1');
+    expect(r.status, r.text).toBe(200);
+    const started = r.json.units.find((u: any) => u.role.startsWith('D1') && u.status === 'Running');
+    const u = await unitEnded(started.id);
+    expect(u.status).toBe('Failed');
+    const session = (await api('GET', `/api/runs/${r.json.id}`)).json.units.find((x: any) => x.id === started.id).session;
+    // The opening event named Fable, but no reply came from it: not reported.
+    expect(session).toMatchObject({ status: 'Failed', model: 'claude-fable-5-2', reportedModel: null });
+    expect(session.endReason).toBe('The session ended with an error. Claude Code said: There\'s an issue with the selected model (claude-fable-5-2). It may not exist or you may not have access to it.');
+    const events = (await api('GET', `/api/sessions/${session.id}/events`)).json.map((e: any) => e.text);
+    expect(events[0]).toContain('started with the model claude-fable-5-2');
+    expect((await api('GET', '/api/session-models')).json.models.find((m: any) => m.id === 'claude-fable-5-2')).toMatchObject({ status: 'unverified', lastReportedSession: null });
+    const cred = (await api('GET', `/api/workflows/${workflowId}/credentials`)).json.find((c: any) => c.id === started.credentialId);
+    expect(cred.revokedReason).toBe('The managed session ended.');
+    const stopped = (await notes('session_stopped')).find((n: any) => n.details.reason === session.endReason);
+    expect(stopped.body).toContain('Model claude-fable-5-2 (configured, not reported)');
+    expect(stopped.body).toContain('nothing was started in its place');
+    expect((await stage('D1')).status).toBe(was);
+    expect(sessionsCount()).toBe(sessions + 1);
+  });
+});
+
 describe('notifications', () => {
   it('tell a session finishing, a session stopping and a refused permission apart from a stage result', async () => {
     const finished = (await notes('session_finished')).filter((n: any) => n.stageKey === 'A1');

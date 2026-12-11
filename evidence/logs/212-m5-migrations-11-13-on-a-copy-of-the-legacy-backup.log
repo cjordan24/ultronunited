@@ -1,0 +1,4 @@
+schema version 10 -> 13
+tables added: agent_credentials, agent_requests, note_cursors, note_resolutions, notification_deliveries, notification_settings, notifications, stage_assignments, stage_dependencies, stage_events, stage_gates, task_dependencies, task_events, workflow_imports, workflow_notes, workflow_owners, workflow_stages, workflow_tasks, workflows
+existing tables whose row count changed: none
+integrity_check: ok; foreign key problems: 0

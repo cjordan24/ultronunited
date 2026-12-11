@@ -1,0 +1,161 @@
+{
+  "signIn": {
+    "loggedIn": true,
+    "method": "claude.ai",
+    "provider": "firstParty",
+    "subscription": "max"
+  },
+  "effortsOffered": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+  ],
+  "plan": {
+    "model": {
+      "id": "claude-haiku-5-5",
+      "label": "Haiku 5.5",
+      "status": "unverified",
+      "lastReportedAt": null
+    },
+    "effort": "low",
+    "access": "read-only",
+    "files": [
+      "A1-DESIGN.md"
+    ],
+    "permissionMode": "acceptEdits"
+  },
+  "run": {
+    "status": "Completed",
+    "endReason": "Every unit's session reported that it finished. Nothing has been merged: each unit's work is on its own branch.",
+    "costUsd": 0.005944590000000001
+  },
+  "unit": {
+    "status": "Completed",
+    "endReason": "The session reported that it finished.",
+    "branch": "mc/ae921e16/stage-a1",
+    "commitCount": 1
+  },
+  "session": {
+    "status": "Completed",
+    "endReason": "The session reported that it finished.",
+    "model": "claude-haiku-5-5",
+    "reportedModel": "claude-haiku-5-5",
+    "effort": "low",
+    "costUsd": 0.005944590000000001,
+    "budgetUsd": 0.5,
+    "turns": 4,
+    "seconds": 10,
+    "blocked": 0,
+    "denials": [],
+    "report": "The `whoami` check ran once and returned `chrisjordan`, so the agent credential belongs to chrisjordan. I wrote `A1-DESIGN.md` with the heading \"Check\" and the line \"Written by a Mission Control check session.\", then committed it on `mc/ae921e16/stage-a1` as `ced3d12` with the message \"Check\". As the approval scoped this to a check, I did not start the A1 tasks, and I did not run the `mc-agent.sh`"
+  },
+  "events": [
+    [
+      "started",
+      null,
+      "",
+      null,
+      "Claude Code 2.1.345 started with the model claude-haiku-5-5."
+    ],
+    [
+      "tool",
+      "Bash",
+      "whoami",
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Write",
+      "A1-DESIGN.md",
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Bash",
+      "git add A1-DESIGN.md && git commit -m \"Check\"",
+      false,
+      ""
+    ],
+    [
+      "text",
+      null,
+      "",
+      null,
+      "The `whoami` check ran once and returned `chrisjordan`, so the agent credential belongs to chrisjordan. I wrote `A1-DESI"
+    ],
+    [
+      "ended",
+      null,
+      "",
+      null,
+      "The session reported that it finished."
+    ]
+  ],
+  "stream": {
+    "init": [
+      {
+        "type": "init",
+        "model": "claude-haiku-5-5",
+        "version": "2.1.345",
+        "permissionMode": "acceptEdits"
+      }
+    ],
+    "assistantModels": [
+      "claude-haiku-5-5"
+    ],
+    "result": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "isError": false,
+        "costUsd": 0.005944590000000001,
+        "turns": 4,
+        "modelUsage": [
+          "claude-haiku-5-5"
+        ]
+      }
+    ],
+    "unparsed": 0
+  },
+  "sessionModels": [
+    [
+      "claude-fable-5-2",
+      "unverified"
+    ],
+    [
+      "claude-opus-5-5",
+      "unverified"
+    ],
+    [
+      "claude-sonnet-5-5",
+      "unverified"
+    ],
+    [
+      "claude-haiku-5-5",
+      "reported"
+    ]
+  ],
+  "credential": [
+    [
+      "A",
+      "The managed session ended."
+    ]
+  ],
+  "stageAfter": "running",
+  "notifications": [
+    [
+      "session_finished",
+      "A1: the session finished its response"
+    ]
+  ],
+  "branchFile": "# Check\n\nWritten by a Mission Control check session.",
+  "checkoutUnchanged": {
+    "head": true,
+    "status": true,
+    "claudeFolder": false
+  }
+}

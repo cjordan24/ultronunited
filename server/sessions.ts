@@ -37,6 +37,9 @@ export interface Interpreted {
   usage?: { messageId: string; tokens: Omit<SessionTokens, 'final'> };
   results?: { toolUseId: string; isError: boolean }[];
   spawned?: { toolUseId: string; agent: string }[];
+  // The model named by the API's own reply to the main session (not a subagent's). Claude Code's opening event
+  // names the model it was asked for, which is not proof the model answered (M5, 2026-12-11).
+  answeredBy?: string;
   result?: { isError: boolean; subtype: string; costUsd: number | null; numTurns: number | null; text: string; tokens: Omit<SessionTokens, 'final'>; denials: { tool: string; target: string }[] };
 }
 
@@ -69,6 +72,7 @@ export function interpret(raw: unknown, root: string): Interpreted {
     out.events.push({ kind: 'started', text: `Claude Code ${out.init.version || 'of an unreported version'} started with the model ${out.init.model || 'it did not name'}.` });
   } else if (e.type === 'assistant') {
     if (typeof e.message?.id === 'string') out.usage = { messageId: e.message.id.slice(0, 100), tokens: tokensOf(e.message.usage) };
+    if (!parent && typeof e.message?.model === 'string' && e.message.model) out.answeredBy = str(e.message.model, 100);
     for (const c of content) {
       if (c.type === 'text' && typeof c.text === 'string' && c.text.trim()) out.events.push({ kind: 'text', text: c.text.slice(0, 2000), parent });
       if (c.type === 'tool_use' && typeof c.name === 'string' && typeof c.id === 'string') {
@@ -275,7 +279,8 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
     let raw: unknown;
     try { raw = JSON.parse(line); } catch { return; } // not an event; nothing is guessed from it
     const r = interpret(raw, root);
-    if (r.init) db.prepare('UPDATE sessions SET claude_session_id = ?, claude_version = ?, reported_model = ? WHERE id = ?').run(r.init.claudeSessionId || null, r.init.version || null, r.init.model || null, id);
+    if (r.init) db.prepare('UPDATE sessions SET claude_session_id = ?, claude_version = ? WHERE id = ?').run(r.init.claudeSessionId || null, r.init.version || null, id);
+    if (r.answeredBy) db.prepare('UPDATE sessions SET reported_model = COALESCE(reported_model, ?) WHERE id = ?').run(r.answeredBy, id);
     for (const sp of r.spawned ?? []) { s.agentOf.set(sp.toolUseId, sp.agent); s.agents.add(sp.agent); }
     for (const d of r.events) add(id, s, d);
     for (const res of r.results ?? []) db.prepare('UPDATE session_events SET is_error = ? WHERE session_id = ? AND tool_use_id = ?').run(res.isError ? 1 : 0, id, res.toolUseId);
@@ -300,7 +305,7 @@ export function createSupervisor(db: DB, options: { claudeBin?: string; minuteMs
     else if (failure) { status = 'Failed'; reason = failure; }
     else if (r && !r.isError && code === 0) { status = 'Completed'; reason = 'The session reported that it finished.'; }
     else if (r && /budget/i.test(r.subtype)) { status = 'Blocked'; reason = 'Claude Code stopped the session at its spending limit.'; }
-    else if (r) { status = 'Failed'; reason = `The session ended with an error${r.subtype ? ` (${r.subtype})` : ''}.`; }
+    else if (r) { status = 'Failed'; reason = `The session ended with an error${r.subtype && r.subtype !== 'success' ? ` (${r.subtype})` : ''}.${r.text.trim() ? ` Claude Code said: ${r.text.trim().slice(0, 300)}` : ''}`; }
     else { status = 'Failed'; reason = `Claude Code exited${code === null ? '' : ` with status ${code}`} without a closing report.${s.stderr.trim() ? ` It printed: ${s.stderr.trim().slice(0, 500)}` : ''}`; }
     add(id, s, { kind: 'ended', text: reason });
     db.prepare(`UPDATE sessions SET status = ?, ended_at = ?, exit_status = ?, end_reason = ?, duration_ms = ?, cost_usd = ?, num_turns = ?, result_text = ?, denials = ?,

@@ -1,0 +1,19 @@
+
+Running 11 tests using 1 worker
+
+(node:55083) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓   1 [manager] › tests/e2e/manager.spec.ts:50:1 › set up a repository, a project and a Thorough mission (356ms)
+  ✓   2 [manager] › tests/e2e/manager.spec.ts:63:1 › a project without a workflow says so, and checklists are imported only after a preview is confirmed (1.6s)
+  ✓   3 [manager] › tests/e2e/manager.spec.ts:86:1 › the board shows every stage from its record, counts only verified tasks as done, and opens a stage from the keyboard (1.1s)
+  ✓   4 [manager] › tests/e2e/manager.spec.ts:110:1 › the Director approves a start, marks a task ready and verifies it; a claim never counts as done (2.7s)
+  ✓   5 [manager] › tests/e2e/manager.spec.ts:152:1 › a stage is assigned and launched only with the Director's confirmation; the header's Stop ends it and the stage is not moved (4.9s)
+  ✓   6 [manager] › tests/e2e/manager.spec.ts:192:1 › a finished read-only unit shows the model its session reported, and a session ending is not a stage result (3.4s)
+  ✓   7 [manager] › tests/e2e/manager.spec.ts:205:1 › the shared log filters by stage, author and recipient, and the Director posts and resolves (1.8s)
+  ✓   8 [manager] › tests/e2e/manager.spec.ts:246:1 › notifications keep a session ending apart from a stage result; read and acknowledged are recorded; desktop delivery is reported, never as seen (1.9s)
+  ✓   9 [manager] › tests/e2e/manager.spec.ts:283:1 › an owner's view shows their stages and credentials; a manual token is shown once and can be revoked (1.5s)
+  ✓  10 [manager] › tests/e2e/manager.spec.ts:303:1 › the stage and final handoffs are read from records and start nothing (1.7s)
+  ✓  11 [manager] › tests/e2e/manager.spec.ts:315:1 › every task-manager view fits without the document scrolling, at every tested size, and the old addresses still resolve (3.4s)
+
+  11 passed (27.5s)

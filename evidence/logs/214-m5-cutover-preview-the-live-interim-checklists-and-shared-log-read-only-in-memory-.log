@@ -1,0 +1,14 @@
+files: AGENT-A-DESIGN.md (checklist A, 9538c4c544f6), AGENT-B-INFRASTRUCTURE.md (checklist B, 196f9458fb53), AGENT-C-FRONTEND.md (checklist C, 986f3129ee14), AGENT-D-QA.md (checklist D, 370b47bdd56a), FINAL-INTEGRATION.md (checklist F, f7cee37a7d1a), README.md (index, b099fb0051c4), SHARED-AGENT-LOG.md (log, cdeb8689f805)
+tasks: 111 (A1 8, A2 10, B1 15, N1 8, B2 10, C1 8, C2 10, D1 7, D2 8, F1 8, F2 11, F3 8); checked: 0; log entries: 9
+changes: 10; conflicts: 0; warnings: 0; errors: 0
+  change united: create  -> workflow "United" with 111 tasks in 12 stages (every task starts Not started; the changes below are applied after)
+  change 687727aa-237a-4f4d-8a0c-eaf0a3b63a87: note  -> DIRECTOR / PROJECT | update (author unverified)
+  change 37fe7f35-ac40-4e51-96ab-f267cbfcf65c: note  -> DIRECTOR / PROJECT | completion (author unverified)
+  change 441324a4-e3b3-4c78-8d40-769097e698f6: note  -> DIRECTOR / PROJECT | decision (kind decision-record stored as decision; author unverified)
+  change 9dcbf688-cbe8-4a1f-95f4-fbedc6cabded: note  -> DIRECTOR / PROJECT | completion (author unverified)
+  change e97658e5-73d9-40f0-a7d7-3215cb81e98c: note  -> DIRECTOR / PROJECT | decision (kind decision-record stored as decision; author unverified)
+  change 7f280ef0-54d4-4b2d-b609-eed30fc400ca: note  -> DIRECTOR / PROJECT | completion (author unverified)
+  change 263a273d-6bb5-4d87-91c8-d1475f79e61a: note  -> DIRECTOR / PROJECT | decision (kind decision-record stored as decision; author unverified)
+  change c821fcbb-9abe-4e36-80df-e4add7487604: note  -> DIRECTOR / PROJECT | completion (author unverified)
+  change ccbe652b-3a46-43b1-89df-6e6d0f966033: note  -> DIRECTOR / PROJECT | decision (kind decision-record stored as decision; author unverified)
+preview hash: 3290f1ea8f0b5a5c24e2a5c836379de8511255dad24ed0d229d082e230261a3f
