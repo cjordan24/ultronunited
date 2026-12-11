@@ -1,6 +1,6 @@
 # M1 — Canonical workflow and task records: complete
 
-- Written 2026-12-11. Stage M1 of `HANDOFF-AGENT-TASK-MANAGER.md`. **Status: COMPLETE, waiting for Director approval (M1.03).** Context is safe to reset: everything is committed on `task-manager`.
+- Written 2026-12-11. Stage M1 of `HANDOFF-AGENT-TASK-MANAGER.md`. **Status: COMPLETE and approved (M1.03, 2026-12-11).** Context is safe to reset: everything is committed on `task-manager`.
 - No agent or model was launched or called. Nothing pushed, no Vercel change. The legacy installation, its database and CodeStar were not touched (legacy database hashes re-checked).
 
 ## What was built
@@ -59,6 +59,11 @@ As a check of the tests themselves, making checked boxes import as verified made
 1. **Which project holds the United workflow?** The United repository does not exist yet (B1.09 creates it). The workflow could be attached to a registered project for `/Users/chrisjordan/Desktop/Ultron United` now (registration only reads the repository), or wait for the United repository. Recommended: wait. The interim Markdown stays the record until cutover.
 2. **Should deleting a project be refused while it has a workflow?** Recommended: yes. It is a small guard, added in M2.
 3. **Start gates for Stage 1:** every stage, Stage 1 included, needs a start approval before it can be Ready. README rule 6 lets Stage 1 run in parallel; the gates allow that, approved one by one. Confirm this.
+
+## Director decisions (2026-12-11): the recommended options
+1. The United workflow is not imported yet. It will be attached to the United repository's project once B1.09 creates that repository. Until cutover, the interim Markdown checklists and log stay the record.
+2. Deleting a project will be refused while it has a workflow. The guard is built in M2.
+3. Every stage, Stage 1 included, needs the Director's start approval before it is Ready. Stage 1 stages can still run in parallel, each approved on its own.
 
 ## Next stage: M2 (do not start without authorization)
 - **Builds on:** `workflow_notes` (append-only, `idempotency_key`, `author_verified`), the actor column that already accepts `agent:<key>`, and `setTaskStatus(…, actor)`, which already refuses verify, defer and reopen from anyone but the Director.
