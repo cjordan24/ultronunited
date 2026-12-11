@@ -1,5 +1,7 @@
 # CodeStar Mission Control
 
+**This is the Agent Task Manager successor** (`/Users/chrisjordan/Desktop/Ultron United/ultron-task-manager`, branch `task-manager`, no remote, port 4327, its own `data/`), built by `../Ultron-Agent-Task-Manager/HANDOFF-AGENT-TASK-MANAGER.md`, one stage at a time with Director approval (`M0-BASELINE.md`). The legacy installation in the parent folder is never modified from here.
+
 Local-first supervisor for Claude Code projects. At **Phase 6.1**: the six phases, presented as one workspace (`HANDOFF_PHASE6_1.md`). Mission Control launches a headless Claude Code session for a mission under that mission's installed hooks, reads its event stream, records measured usage and stops it at its limits (`HANDOFF_PHASE5.md`). It can also divide a mission among its implementing agents and run each as a session in its own Git worktree and branch, under hooks narrowed to that agent's files (`HANDOFF_PHASE6.md`). All six phases are built; anything further needs a new brief and approval.
 
 ## Rules for working in this repository
@@ -60,7 +62,7 @@ Local-first supervisor for Claude Code projects. At **Phase 6.1**: the six phase
 - `evidence/` recorded test runs, logs, and screenshots
 
 ## Commands
-Node 22+ is required (on this machine: `export PATH=~/.local/node/bin:$PATH`).
-- `npm start` build the UI and serve everything at http://127.0.0.1:4317 (set `ANTHROPIC_API_KEY` in its environment to enable model analysis)
+Node 22+ is required. On this machine the installed packages are built for the default `node` (nvm, v26.13.1); `~/.local/node` (v22.11) cannot load `better-sqlite3`.
+- `npm start` build the UI and serve everything at http://127.0.0.1:4327 (the legacy installation keeps 4317) (set `ANTHROPIC_API_KEY` in its environment to enable model analysis)
 - `npm run dev` API with reload plus Vite on http://127.0.0.1:5173
 - `npm run typecheck` · `npm test` · `npm run test:e2e` (needs `npx vite build` first)

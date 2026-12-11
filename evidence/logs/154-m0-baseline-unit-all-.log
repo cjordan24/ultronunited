@@ -1,0 +1,13 @@
+
+> codestar-mission-control@0.6.1 test
+> vitest run
+
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/ultron-task-manager
+
+
+ Test Files  11 passed (11)
+      Tests  153 passed (153)
+   Start at  23:38:24
+   Duration  22.59s (tests 78%, import 12%, transform 10%)
+

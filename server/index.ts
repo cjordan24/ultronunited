@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const port = Number(process.env.MC_PORT ?? 4317);
+const port = Number(process.env.MC_PORT ?? 4327); // the task-manager successor; the legacy installation keeps 4317
 const dbFile = join(process.env.MC_DATA_DIR ?? join(root, 'data'), 'mission-control.db');
 
 // Loopback only. MC_HOST exists for containers; exposing this server to a network is not supported.

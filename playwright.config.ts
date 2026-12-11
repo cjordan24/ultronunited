@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // E2E_PORT lets one spec be worked on beside another: each port gets its own server and throwaway database.
-const PORT = Number(process.env.E2E_PORT ?? 4399);
-const DATA = PORT === 4399 ? '.e2e-data' : `.e2e-data-${PORT}`;
+const PORT = Number(process.env.E2E_PORT ?? 4499); // the legacy installation's suite uses 4399
+const DATA = PORT === 4499 ? '.e2e-data' : `.e2e-data-${PORT}`;
 
 // One real server with a throwaway database. The acceptance flow runs first and creates data;
 // the orb journeys run next, then history, sessions and runs; the screenshot projects then capture every
