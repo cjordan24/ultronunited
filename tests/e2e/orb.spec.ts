@@ -146,7 +146,7 @@ test('keyboard and search reach everything; dialogs close with Escape', async ({
   await expect(page.getByRole('heading', { level: 1, name: 'Memory' })).toBeVisible();
 
   // The labelled alternative to the orb's own buttons carries every destination.
-  await expect(goTo(page).locator('option')).toHaveCount(1 + 6 + 9 + 1 + 1); // core, fields, agents, project, program map
+  await expect(goTo(page).locator('option')).toHaveCount(1 + 6 + 9 + 1 + 1 + 1); // core, fields, agents, project, program map, task manager (M4)
   await goTo(page).selectOption({ label: 'Verify' });
   await expect(page).toHaveURL(/#\/field\/verify$/);
   await goTo(page).selectOption({ label: 'Project Historian' });

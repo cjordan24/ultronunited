@@ -3,7 +3,9 @@
 // record says Running.
 import { itemsOf, useMissionRecords } from '../pages/records.ts';
 import { href } from '../route.ts';
-import { Menu, Pager, usePage } from '../ui.tsx';
+import type { ManagedWorkflowSummary } from '../../shared/schemas.ts';
+import { get } from '../api.ts';
+import { Menu, Pager, useData, usePage } from '../ui.tsx';
 import { acceptedOf, Frame, pendingOf, plural, useWorkspace } from '../workspace.tsx';
 import { objectiveOf } from './MissionPanel.tsx';
 
@@ -19,6 +21,9 @@ export function CorePanel() {
       ...(t.uncovered.length ? [{ key: `${m.id}-u`, link: `${plural(t.uncovered.length, 'task')} with no agent`, rest: ` in “${m.title}”`, to: ['mission', m.id, 'team'] }] : []),
     ];
   });
+  // A workflow's claims wait on the Director too: an owner's checked box is never a verification.
+  const { data: workflows } = useData(() => (project ? get<ManagedWorkflowSummary[]>(`/projects/${project.id}/workflows`) : Promise.resolve([])), [project?.id]);
+  for (const w of workflows ?? []) if (w.counts.claimed) waiting.unshift({ key: `wf-${w.id}`, link: `${plural(w.counts.claimed, 'claimed task')} to verify`, rest: ` in “${w.title}”`, to: ['workflow', w.id, 'decisions'] });
   const pager = usePage(waiting, 2);
   const liveRun = runs.find((r) => r.status === 'Running');
   const liveSession = sessions.find((s) => s.status === 'Running' && s.role === 'single');
@@ -47,6 +52,7 @@ export function CorePanel() {
             <a className="btn" href={href('agent', 'project-manager')}>Project Manager definition</a>
             <a className="btn" href={href('project')}>Project details</a>
             <a className="btn" href={href('program')}>Program map and planner</a>
+            <a className="btn" href={href('workflow')}>Task manager</a>
           </Menu>
         </>
       )}>

@@ -1,0 +1,51 @@
+
+Running 11 tests using 1 worker
+
+(node:91493) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓   1 [manager] › tests/e2e/manager.spec.ts:47:1 › set up a repository, a project and a Thorough mission (363ms)
+  ✓   2 [manager] › tests/e2e/manager.spec.ts:60:1 › a project without a workflow says so, and checklists are imported only after a preview is confirmed (1.6s)
+  ✓   3 [manager] › tests/e2e/manager.spec.ts:83:1 › the board shows every stage from its record, counts only verified tasks as done, and opens a stage from the keyboard (1.2s)
+  ✓   4 [manager] › tests/e2e/manager.spec.ts:107:1 › the Director approves a start, marks a task ready and verifies it; a claim never counts as done (2.2s)
+  ✓   5 [manager] › tests/e2e/manager.spec.ts:133:1 › a stage is assigned and launched only with the Director's confirmation; the header's Stop ends it and the stage is not moved (4.8s)
+  ✓   6 [manager] › tests/e2e/manager.spec.ts:173:1 › a finished read-only unit shows the model its session reported, and a session ending is not a stage result (3.5s)
+  ✓   7 [manager] › tests/e2e/manager.spec.ts:186:1 › the shared log filters by stage, author and recipient, and the Director posts and resolves (1.9s)
+  ✓   8 [manager] › tests/e2e/manager.spec.ts:227:1 › notifications keep a session ending apart from a stage result; read and acknowledged are recorded; desktop delivery is reported, never as seen (2.2s)
+  ✓   9 [manager] › tests/e2e/manager.spec.ts:264:1 › an owner's view shows their stages and credentials; a manual token is shown once and can be revoked (1.6s)
+  ✓  10 [manager] › tests/e2e/manager.spec.ts:284:1 › the stage and final handoffs are read from records and start nothing (1.6s)
+  ✘  11 [manager] › tests/e2e/manager.spec.ts:296:1 › every task-manager view fits without the document scrolling, at every tested size, and the old addresses still resolve (7.6s)
+
+
+  1) [manager] › tests/e2e/manager.spec.ts:296:1 › every task-manager view fits without the document scrolling, at every tested size, and the old addresses still resolve 
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  locator('.inspector')
+    Expected: "Plan field"
+    Received: "Mission inspector"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveAttribute" locator('.inspector') with timeout 5000ms
+      - waiting for locator('.inspector')
+        5 × locator resolved to <section class="inspector" aria-label="United Stage 1 inspector">…</section>
+          - unexpected value "United Stage 1 inspector"
+        9 × locator resolved to <section class="inspector" aria-label="Mission inspector">…</section>
+          - unexpected value "Mission inspector"
+
+
+      311 |   for (const [path, label] of [['projects', 'Project inspector'], ['prompt-lab', 'Plan field'], ['agent-hq', 'Design & Build field'], ['mission-monitor', 'Verify field'], ['history', 'Memory field'], ['policies', 'Govern field']]) {
+      312 |     await open(page, `#/${path}`);
+    > 313 |     await expect(inspector(page)).toHaveAttribute('aria-label', label);
+          |                                   ^
+      314 |   }
+      315 |   // Reachable from the labelled "Go to" control and from search, not only from the header.
+      316 |   await open(page, '#/');
+        at /Users/chrisjordan/Desktop/Ultron United/ultron-task-manager/tests/e2e/manager.spec.ts:313:35
+
+    Error Context: test-results/manager-every-task-manager-0b448-old-addresses-still-resolve-manager/error-context.md
+
+  1 failed
+    [manager] › tests/e2e/manager.spec.ts:296:1 › every task-manager view fits without the document scrolling, at every tested size, and the old addresses still resolve 
+  10 passed (31.6s)

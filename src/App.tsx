@@ -2,7 +2,7 @@
 // mounted here once and never leaves; selecting a field, an agent or a mission only changes what
 // the inspector beside it shows. Nothing in this file starts work or calls a model.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { Assignment, Project, Run, Session, Team } from '../shared/schemas.ts';
+import type { Assignment, ManagedWorkflowSummary, Notification, Project, Run, Session, Team } from '../shared/schemas.ts';
 import { api, get } from './api.ts';
 import { Orb } from './orb/Orb.tsx';
 import { buildTopology, CORE_ID, FIELDS } from './orb/topology.ts';
@@ -18,6 +18,7 @@ import { Overview, PlannedForm, Recommendations } from './program/Overview.tsx';
 import { ScreensInspector } from './program/Screens.tsx';
 import { moduleName, programTopology } from './program/model.ts';
 import { ProposalPanel } from './program/Proposal.tsx';
+import { WorkflowPanel } from './manager/WorkflowPanel.tsx';
 import { NodeSheet } from './program/Sheet.tsx';
 import { StageBar, StageView } from './program/Stage.tsx';
 import { Tray } from './program/Tray.tsx';
@@ -50,6 +51,10 @@ export function App() {
   const liveSessions = sessions.filter((s) => s.status === 'Running' && s.role === 'single');
   const live = liveRuns.length + liveSessions.length;
   const [now, setNow] = useState(Date.now);
+  // The task manager's place in the header: the project's workflow and its unread notifications, read from records.
+  const { data: workflows } = useData(() => (project ? get<ManagedWorkflowSummary[]>(`/projects/${project.id}/workflows`) : Promise.resolve([])), [project?.id, route.panel]);
+  const { data: unreadNotes } = useData(() => (project && workflows?.length ? get<Notification[]>(`/notifications?projectId=${project.id}&unread=1&limit=200`) : Promise.resolve([])), [project?.id, workflows?.length, route, liveRuns.length]);
+  const workflow = workflows?.[0] ?? null;
 
   useEffect(() => {
     const onHash = () => { setRoute(parse()); reloadActivity(); };
@@ -177,6 +182,11 @@ export function App() {
               <button type="button" className="btn stop" onClick={stopAll}>{live > 1 ? `Stop all (${live})` : liveRuns.length ? 'Stop run' : 'Stop session'}</button>
             </span>
           )}
+          {workflow && (
+            <a className="btn icon tm" href={href('workflow', workflow.id, 'decisions')} aria-label={`Task manager decisions, ${unreadNotes?.length ?? 0} unread notifications`} title="Task manager: decisions and notifications">
+              <span aria-hidden="true">☰</span>{unreadNotes?.length ? <span className="count" aria-hidden="true">{unreadNotes.length}</span> : null}
+            </a>
+          )}
           <button className="btn icon" onClick={() => setSettings(true)} aria-label="Settings" title="Settings and search (Ctrl or ⌘ K)">⚙</button>
         </header>
 
@@ -201,6 +211,7 @@ export function App() {
           {route.panel === 'agent' && <AgentPanel key={route.id} id={route.id} />}
           {route.panel === 'project' && <ProjectPanel view={route.view} />}
           {route.panel === 'program' && <ProgramInspector route={route} />}
+          {route.panel === 'workflow' && <WorkflowPanel route={route} />}
         </aside>
 
         {inProgram && route.panel === 'program' ? <Tray route={route} /> : <Composer focusNow={route.panel === 'core' && !!route.compose} onComposing={setComposing} />}
@@ -280,6 +291,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     { kind: 'Action', label: 'Core', run: () => go() },
     { kind: 'Action', label: 'Project details', run: () => go('project') },
     { kind: 'Action', label: 'Program map', run: () => go('program') },
+    { kind: 'Action', label: 'Task manager', run: () => go('workflow') },
     ...FIELDS.map((f) => ({ kind: 'Field', label: f.label, run: () => go('field', f.key) })),
     ...agents.map((a) => ({ kind: 'Agent', label: a.title, run: () => go('agent', a.id) })),
     ...(missions ?? []).map((a) => ({ kind: 'Mission', label: a.title, run: () => go('mission', a.id) })),

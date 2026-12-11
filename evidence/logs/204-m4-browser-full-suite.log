@@ -1,0 +1,64 @@
+
+Running 147 tests using 1 worker
+
+(node:25200) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓    1 [flow] › tests/e2e/flow.spec.ts:39:1 › one workspace: the six former areas resolve to inspectors, and the ledger states what is implemented (1.0s)
+  ✓    2 [flow] › tests/e2e/flow.spec.ts:60:1 › Mission Monitor shows no fabricated activity (875ms)
+  ✓    3 [flow] › tests/e2e/flow.spec.ts:86:1 › register a project, edit it, and reopen it after a reload (1.8s)
+  ✓    4 [flow] › tests/e2e/flow.spec.ts:119:1 › view and edit global and project-specific policies (2.3s)
+  ✓    5 [flow] › tests/e2e/flow.spec.ts:158:1 › inspect and export permanent agents (886ms)
+  ✓    6 [flow] › tests/e2e/flow.spec.ts:177:1 › enter a prompt, structure it, and export the assignment with the original preserved (1.6s)
+  ✓    7 [flow] › tests/e2e/flow.spec.ts:217:1 › create a handoff from the template and export it (1.6s)
+  ✓    8 [flow] › tests/e2e/flow.spec.ts:247:1 › analyse a prompt with no API key: pre-pass findings arrive as recommendations until accepted (1.7s)
+  ✓    9 [flow] › tests/e2e/flow.spec.ts:285:1 › raise, approve, and decline scope-change requests, with each outcome in the export (1.6s)
+  ✓   10 [flow] › tests/e2e/flow.spec.ts:315:1 › agent factory builds a justified team and declines a duplicate of a permanent agent (1.4s)
+  ✓   11 [flow] › tests/e2e/flow.spec.ts:354:1 › edit a permanent agent; supervisors cannot be given Edit or Write; the change is in the audit log (1.6s)
+(node:25280) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   12 [orb] › tests/e2e/orb.spec.ts:49:1 › the orb is the landing view: six fields, nine agents, a core, and one click to each destination (2.0s)
+  ✓   13 [orb] › tests/e2e/orb.spec.ts:80:1 › a field opens into its agents; a shared agent is one definition in every field; back and home work (1.8s)
+  ✘   14 [orb] › tests/e2e/orb.spec.ts:126:1 › keyboard and search reach everything; dialogs close with Escape (6.2s)
+  -   15 [orb] › tests/e2e/orb.spec.ts:176:1 › an agent is canonical across views: the edit made earlier shows on the orb, and supervisors still cannot get Edit or Write
+  -   16 [orb] › tests/e2e/orb.spec.ts:190:1 › mission flow from the orb: prompt, pre-pass, review by explicit accept or decline, team, export
+  -   17 [orb] › tests/e2e/orb.spec.ts:323:1 › a pending scope decision surfaces at the core and is final once made
+  -   18 [orb] › tests/e2e/orb.spec.ts:352:1 › switching project never mixes missions
+  -   19 [orb] › tests/e2e/orb.spec.ts:385:1 › Verify, Memory and Govern show stored records only, with nothing presented as execution
+  -   20 [orb] › tests/e2e/orb.spec.ts:431:1 › the orb stays usable with motion off and with no canvas at all
+  -   21 [orb] › tests/e2e/orb.spec.ts:459:3 › phone › portrait: touch targets, the orb draws back for an inspector, and every destination stays reachable
+  -   22 [orb] › tests/e2e/orb.spec.ts:494:3 › phone › landscape: the orb and the mission review fit without sideways scrolling
+  -   23 [orb] › tests/e2e/orb.spec.ts:513:1 › enforcement: preview, install, a blocked edit becomes a scope decision, test runs are recorded, uninstall restores the repository
+  -   24 [orb] › tests/e2e/orb.spec.ts:618:1 › measured: idle frame rate and page weight of the overview (recorded, not a target)
+
+
+  1) [orb] › tests/e2e/orb.spec.ts:126:1 › keyboard and search reach everything; dialogs close with Escape 
+
+    Error: expect(locator).toHaveCount(expected) failed
+
+    Locator:  getByLabel('Go to').locator('option')
+    Expected: 18
+    Received: 19
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveCount" getByLabel('Go to').locator('option') with timeout 5000ms
+      - waiting for getByLabel('Go to').locator('option')
+        14 × locator resolved to 19 elements
+           - unexpected value "19"
+
+
+      147 |
+      148 |   // The labelled alternative to the orb's own buttons carries every destination.
+    > 149 |   await expect(goTo(page).locator('option')).toHaveCount(1 + 6 + 9 + 1 + 1); // core, fields, agents, project, program map
+          |                                              ^
+      150 |   await goTo(page).selectOption({ label: 'Verify' });
+      151 |   await expect(page).toHaveURL(/#\/field\/verify$/);
+      152 |   await goTo(page).selectOption({ label: 'Project Historian' });
+        at /Users/chrisjordan/Desktop/Ultron United/ultron-task-manager/tests/e2e/orb.spec.ts:149:46
+
+    Error Context: test-results/orb-keyboard-and-search-re-41c42-g-dialogs-close-with-Escape-orb/error-context.md
+
+  1 failed
+    [orb] › tests/e2e/orb.spec.ts:126:1 › keyboard and search reach everything; dialogs close with Escape 
+  133 did not run
+  13 passed (30.4s)

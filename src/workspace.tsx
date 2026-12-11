@@ -40,7 +40,7 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 // The labelled alternative to the orb's own buttons: every destination, in one compact control.
 function GoTo() {
   const { agents, route } = useWorkspace();
-  const value = route.panel === 'field' ? `field/${route.field}` : route.panel === 'agent' ? `agent/${route.id}` : route.panel === 'project' ? 'project' : route.panel === 'program' ? 'program' : route.panel === 'mission' ? 'field/plan' : '';
+  const value = route.panel === 'field' ? `field/${route.field}` : route.panel === 'agent' ? `agent/${route.id}` : route.panel === 'project' ? 'project' : route.panel === 'program' ? 'program' : route.panel === 'workflow' ? 'workflow' : route.panel === 'mission' ? 'field/plan' : '';
   return (
     <select className="goto" aria-label="Go to" value={value} onChange={(e) => go(...e.target.value.split('/'))}>
       <option value="">Core</option>
@@ -48,6 +48,7 @@ function GoTo() {
       <optgroup label="Agents">{agents.map((a) => <option key={a.id} value={`agent/${a.id}`}>{a.title}</option>)}</optgroup>
       <option value="project">Project</option>
       <option value="program">Program</option>
+      <option value="workflow">Task manager</option>
     </select>
   );
 }
