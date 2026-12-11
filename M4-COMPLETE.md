@@ -87,7 +87,14 @@ Run #188 does not exist: the recorder numbers runs by line count, and the duplic
 2. **The real-session check** from M3. It would be one by-hand session: Haiku 5.5, read-only, on a throwaway repository, with a $0.50 limit and 5 minutes. It needs your separate authorization. Recommended before M5's release work, since the release will claim managed sessions work.
 3. **Desktop notifications.** Leave them off by default (recommended), or turn them on for this machine now?
 
-## Next stage: M5 (do not start without authorization)
+## Director decisions (2026-12-11): M4 approved
+
+The Director answered "Begin M5 with recommended measures".
+1. **Reassignment control:** added in M5's targeted fixes.
+2. **Real-session check:** taken as authorized by this answer, since it was the recommendation. One by-hand session: Haiku 5.5, read-only, on a throwaway repository, with a $0.50 limit and 5 minutes, before M5's release work. Nothing larger.
+3. **Desktop notifications:** left off by default.
+
+## Next stage: M5 (authorized 2026-12-11)
 
 M5 is verification, migration and release, under `HANDOFF-AGENT-TASK-MANAGER.md` § M5, in a fresh session.
 - **What it does:**
