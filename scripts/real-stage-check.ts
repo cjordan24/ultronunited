@@ -60,8 +60,18 @@ const a1 = await stageOf('A1');
 await call('POST', `/api/stages/${a1.id}/gates`, { kind: 'start', approved: true, reason: 'Real-session check authorized by the Director, 2026-12-11.' });
 const mission = await call('POST', '/api/assignments', { projectId: project.id, title: 'Real stage check', originalPrompt: 'A check of Mission Control with the real Claude Code.' });
 const models = await call('GET', '/api/session-models?refresh=1');
+// The first check (2026-12-11, MC_CHECK_PART=basic). The session ran the shell's whoami, not the agent command.
+const BASIC = 'This is a short check of Mission Control, not the real stage. Do NOT carry out the stage\'s tasks. Do only this, then stop: run the agent command `whoami` once and note whose credential it is; write A1-DESIGN.md with two lines, a heading "Check" and the sentence "Written by a Mission Control check session."; commit it on your branch with the message "Check"; then reply with one short paragraph.';
+// The second check (authorized 2026-12-11): the agent command itself, each command named exactly.
+const AGENT = 'This is a short check of Mission Control, not the real stage. Do NOT carry out the stage\'s tasks. Run exactly these shell commands, in this order, each once, and nothing else of your own: '
+  + '(1) `sh .claude/hooks/mc-agent.sh whoami` '
+  + '(2) `sh .claude/hooks/mc-agent.sh status --task A1.01 --status in_progress` '
+  + '(3) `sh .claude/hooks/mc-agent.sh post --stage A1 --kind update --message "Check: the agent command works from a real session."` '
+  + 'Then write A1-DESIGN.md with two lines, a heading "Check" and the sentence "Written by a Mission Control check session.", and commit it on your branch with the message "Check". '
+  + 'Then (4) `sh .claude/hooks/mc-agent.sh report --stage A1 --status partial --report A1-DESIGN.md --reset-safe yes --summary "Check only." --reason "A check of the agent command, not the stage\'s work."` '
+  + 'If any command is refused, do not retry or work around it; say so. Then reply with one short paragraph saying what each command answered.';
 const assignment = await call('POST', `/api/stages/${a1.id}/assignments`, { execution: 'managed', access: 'read-only', assignmentId: mission.id, model: 'claude-haiku-5-5', effort: 'low', approved: true,
-  reason: 'This is a short check of Mission Control, not the real stage. Do NOT carry out the stage\'s tasks. Do only this, then stop: run the agent command `whoami` once and note whose credential it is; write A1-DESIGN.md with two lines, a heading "Check" and the sentence "Written by a Mission Control check session."; commit it on your branch with the message "Check"; then reply with one short paragraph.' });
+  reason: process.env.MC_CHECK_PART === 'basic' ? BASIC : AGENT });
 if (!assignment.id) { console.error('Assignment refused:', assignment); process.exit(1); }
 const plan = await call('GET', `/api/stages/${a1.id}/launch-plan`);
 if (plan.problems?.length) { console.error('Launch plan has problems:', plan.problems); process.exit(1); }
@@ -96,6 +106,12 @@ console.log(JSON.stringify({
   sessionModels: (await call('GET', '/api/session-models')).models.map((m: any) => [m.id, m.status]),
   credential: creds.filter((c: any) => c.mode === 'managed').map((c: any) => [c.ownerKey, c.revokedReason]),
   stageAfter: (await stageOf('A1')).status,
+  // What the server recorded from the agent command, if the session used it.
+  agentWrites: {
+    a101: await (async () => { const t = await taskOf('A1.01'); return { status: t.status, history: (await call('GET', `/api/tasks/${t.id}/history`)).map((e: any) => [e.actor, e.toStatus]) }; })(),
+    notesByA: (await call('GET', `/api/workflows/${wf.id}/notes?author=A`)).map((n: any) => [n.kind, n.via ?? null, n.body.slice(0, 80)]),
+    stageHistory: (await call('GET', `/api/stages/${a1.id}/history`)).map((e: any) => [e.actor, e.fromStatus, e.toStatus, (e.reason ?? '').slice(0, 80)]),
+  },
   notifications: (await call('GET', `/api/notifications?workflowId=${wf.id}`)).map((n: any) => [n.kind, n.title]),
   branchFile: unit.branch ? (() => { try { return git('show', `${unit.branch}:A1-DESIGN.md`).slice(0, 200); } catch { return 'not on the branch'; } })() : null,
   checkoutUnchanged: { head: git('rev-parse', 'HEAD') === before.head, status: git('status', '--porcelain') === before.status, claudeFolder: existsSync(join(repo, '.claude')) },

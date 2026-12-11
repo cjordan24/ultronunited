@@ -1,6 +1,6 @@
 # Migration, cutover and rollback
 
-What exists, what was rehearsed, and how to undo each step. **The cutover itself waits for the Director's approval (M5.03) and has not been done.**
+What exists, what was rehearsed, and how to undo each step. **The Director authorized the cutover on 2026-12-11. It has not been done: it waits for the United repository (B1.09).**
 
 ## What exists today
 
@@ -22,13 +22,13 @@ All three only add tables; none changes or moves an existing row. Rehearsed on a
 
 Neither installation refuses a newer database. Still, **never point the legacy installation at the successor's database**: that is untested, and each keeps its own.
 
-## Cutover (needs the Director's approval)
+## Cutover (authorized by the Director, 2026-12-11)
 
 Cutover means the successor's records become the United record, and the interim Markdown becomes an export.
 
 1. **Prerequisites:**
    - The project the workflow will belong to: the United repository (B1.09), which doesn't exist yet. A workflow belongs to a registered project, which is a Git repository.
-   - The Director's approval of the cutover.
+   - The Director's approval of the cutover: given 2026-12-11.
 2. **Back up the successor's database.** Stop the successor (Ctrl-C; closing folds the WAL into the file), then copy `ultron-task-manager/data/mission-control.db` to a dated folder under `ultron-backups/`, with its SHA-256.
 3. **Preview.** Start the successor and register the United repository as a project. Then go to Task manager → Import, choose the checklist files and `SHARED-AGENT-LOG.md`, and press **Preview the import**.
 

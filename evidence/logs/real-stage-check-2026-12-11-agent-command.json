@@ -1,0 +1,251 @@
+{
+  "signIn": {
+    "loggedIn": true,
+    "method": "claude.ai",
+    "provider": "firstParty",
+    "subscription": "max"
+  },
+  "effortsOffered": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+  ],
+  "plan": {
+    "model": {
+      "id": "claude-haiku-5-5",
+      "label": "Haiku 5.5",
+      "status": "unverified",
+      "lastReportedAt": null
+    },
+    "effort": "low",
+    "access": "read-only",
+    "files": [
+      "A1-DESIGN.md"
+    ],
+    "permissionMode": "acceptEdits"
+  },
+  "run": {
+    "status": "Completed",
+    "endReason": "Every unit's session reported that it finished. Nothing has been merged: each unit's work is on its own branch.",
+    "costUsd": 0.0076881
+  },
+  "unit": {
+    "status": "Completed",
+    "endReason": "The session reported that it finished.",
+    "branch": "mc/8bd68f72/stage-a1",
+    "commitCount": 1
+  },
+  "session": {
+    "status": "Completed",
+    "endReason": "The session reported that it finished.",
+    "model": "claude-haiku-5-5",
+    "reportedModel": "claude-haiku-5-5",
+    "effort": "low",
+    "costUsd": 0.0076881,
+    "budgetUsd": 0.5,
+    "turns": 7,
+    "seconds": 16,
+    "blocked": 0,
+    "denials": [],
+    "report": "This was the Mission Control check, not the real stage, so I ran the three approved commands, wrote the check report, committed it, and filed a partial report. The stage tasks A1.01 to A1.08 were not carried out.\n\n**What I did**\n1. `sh .claude/hooks/mc-agent.sh whoami`: worked. Identity is owner A, stage A1 running, reset-safe no.\n2. `sh .claude/hooks/mc-agent.sh status --task A1.01 --status in_pr"
+  },
+  "events": [
+    [
+      "started",
+      null,
+      "",
+      null,
+      "Claude Code 2.1.345 started with the model claude-haiku-5-5."
+    ],
+    [
+      "tool",
+      "Bash",
+      "sh .claude/hooks/mc-agent.sh whoami",
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Bash",
+      "sh .claude/hooks/mc-agent.sh status --task A1.01 --status in_progress",
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Bash",
+      "sh .claude/hooks/mc-agent.sh post --stage A1 --kind update --message \"Check: the agent command works from a real session.\"",
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Write",
+      "A1-DESIGN.md",
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Bash",
+      "git add A1-DESIGN.md && git commit -m \"Add A1-DESIGN.md check report\" -m \"Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>\"",
+      false,
+      ""
+    ],
+    [
+      "tool",
+      "Bash",
+      "sh .claude/hooks/mc-agent.sh report --stage A1 --status partial --report A1-DESIGN.md --reset-safe no --summary \"Mission Control check session: ran the agent command check (whoami, status, post) and committed A1-DESIGN.md with a check heading. Stage tasks were not carried out.\" --reason \"This was a short Mission Control check, not the real stage. Stage tasks A1.01 to A1.08 were not performed and none are verified.\"",
+      false,
+      ""
+    ],
+    [
+      "text",
+      null,
+      "",
+      null,
+      "This was the Mission Control check, not the real stage, so I ran the three approved commands, wrote the check report, co"
+    ],
+    [
+      "ended",
+      null,
+      "",
+      null,
+      "The session reported that it finished."
+    ]
+  ],
+  "stream": {
+    "init": [
+      {
+        "type": "init",
+        "model": "claude-haiku-5-5",
+        "version": "2.1.345",
+        "permissionMode": "acceptEdits"
+      }
+    ],
+    "assistantModels": [
+      "claude-haiku-5-5"
+    ],
+    "result": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "isError": false,
+        "costUsd": 0.0076881,
+        "turns": 7,
+        "modelUsage": [
+          "claude-haiku-5-5"
+        ]
+      }
+    ],
+    "unparsed": 0
+  },
+  "sessionModels": [
+    [
+      "claude-fable-5-2",
+      "unverified"
+    ],
+    [
+      "claude-opus-5-5",
+      "unverified"
+    ],
+    [
+      "claude-sonnet-5-5",
+      "unverified"
+    ],
+    [
+      "claude-haiku-5-5",
+      "reported"
+    ]
+  ],
+  "credential": [
+    [
+      "A",
+      "The managed session ended."
+    ]
+  ],
+  "stageAfter": "partial",
+  "agentWrites": {
+    "a101": {
+      "status": "in_progress",
+      "history": [
+        [
+          "import",
+          "not_started"
+        ],
+        [
+          "agent:A",
+          "in_progress"
+        ]
+      ]
+    },
+    "notesByA": [
+      [
+        "completion",
+        "managed",
+        "A1 PARTIAL. Report: A1-DESIGN.md. Reset safe: no. This was a short Mission Contr"
+      ],
+      [
+        "update",
+        "managed",
+        "Check: the agent command works from a real session."
+      ]
+    ],
+    "stageHistory": [
+      [
+        "import",
+        null,
+        "pending",
+        "Created by the import."
+      ],
+      [
+        "director",
+        "pending",
+        "ready",
+        "Start approved: Real-session check authorized by the Director, 2026-12-11."
+      ],
+      [
+        "director",
+        "ready",
+        "ready",
+        "Stage assignment approved: managed, read-only, claude-haiku-5-5 at low effort. T"
+      ],
+      [
+        "director",
+        "ready",
+        "running",
+        "Launched by the Director as a managed session (unit 7488349c, claude-haiku-5-5)."
+      ],
+      [
+        "agent:A",
+        "running",
+        "running",
+        "Stage record changed: Report path."
+      ],
+      [
+        "agent:A",
+        "running",
+        "partial",
+        "This was a short Mission Control check, not the real stage. Stage tasks A1.01 to"
+      ]
+    ]
+  },
+  "notifications": [
+    [
+      "session_finished",
+      "A1: the session finished its response"
+    ],
+    [
+      "stage_partial",
+      "A1 is partial"
+    ]
+  ],
+  "branchFile": "# Check\n\nWritten by a Mission Control check session.",
+  "checkoutUnchanged": {
+    "head": true,
+    "status": true,
+    "claudeFolder": false
+  }
+}

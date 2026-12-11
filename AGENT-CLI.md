@@ -57,4 +57,4 @@ The server refuses each of these, with a reason:
 
 - **Tests:** `tests/unit/comms.test.ts`, 18 tests, including four agents and the Director writing at once with nothing lost.
 - **The command itself:** `scripts/fake-team-demo.ts` (`evidence/m5-demo/DEMO.md`) uses it as each of A, B, C, D and F.
-- **Real session (2026-12-11):** one real Claude Code session ran with a managed credential in its environment. It used plain `whoami` rather than the agent command, so the command has not yet been seen used by a real session.
+- **Real sessions (2026-12-11):** a second check had a real Claude Code session (Haiku 5.5) run `whoami`, `status`, `post` and `report` through `sh .claude/hooks/mc-agent.sh`. All four worked and were recorded as agent A through the managed credential (`evidence/logs/real-stage-check-2026-12-11-agent-command.json`). The first check's session had used plain `whoami` instead.

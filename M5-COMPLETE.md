@@ -84,4 +84,39 @@ The real-session check is not a recorded test: it was run by hand, and its outpu
 2. **A second real-session check**, only to see `mc-agent` used by a real session: the same limits (Haiku, read-only, throwaway repository, $0.50, 5 minutes), with an unambiguous instruction to run `.claude/hooks/mc-agent.sh whoami`. Recommended before agents rely on it in United's stages. It needs your separate authorization.
 3. **Merging `task-manager`** into a branch the legacy installation uses is not proposed. The successor stays separate until the cutover.
 
-The build is complete. M5.01, M5.02 and M5.04 are ticked; **M5.03 waits on decision 1.**
+The build is complete. M5.01–M5.04 are ticked (see below).
+
+## Director decisions (2026-12-11)
+
+The Director answered "I authorize 1, 2, 3, and the later planned cutover and the later planned real Claude Code session".
+1. **Cutover: authorized.** It is carried out once the United repository (B1.09) exists to register as the workflow's project, following `MIGRATION-AND-ROLLBACK.md`, with the preview read and confirmed. **Not done yet:** B1.09 has not been done, so there is no project to import into. The interim Markdown stays the record until then.
+2. **Second real-session check: authorized, and done** (below).
+3. **No merge of `task-manager`:** confirmed. The successor stays separate.
+
+M5.03 is ticked as authorized: there is no deployment, and both real launches were authorized. The cutover itself is recorded as pending.
+
+## Second real-session check (2026-12-11)
+
+Run with `scripts/real-stage-check.ts`; output in `evidence/logs/real-stage-check-2026-12-11-agent-command.json`. Same limits as the first: read-only A1 unit, Haiku 5.5 at low effort, throwaway repository, $0.50 and 5 minutes.
+
+**The agent command works from a real session.** Each write was recorded under the managed credential as agent A:
+- `whoami` answered as owner A;
+- `status` moved A1.01 to in progress (history: `agent:A`);
+- `post` added the note (via: managed);
+- `report` moved A1 to partial, from the agent's own report, and the Director was notified.
+
+**Also:**
+- The session committed `A1-DESIGN.md` on its own branch.
+- The run took 16 seconds and 7 turns, and reported **$0.0077**.
+- The model was named the same in the opening event, the replies and the closing usage.
+- The credential was revoked as the session ended.
+- The throwaway checkout was unchanged.
+
+**One deviation:** asked for `--reset-safe yes` and a fixed summary, Haiku sent `--reset-safe no` with its own summary, because the stage's tasks were not done. The server recorded exactly what it sent. This is a reminder that an agent's report is its claim, which is why only the Director decides.
+
+**Total reported for both real checks: $0.0136.**
+
+**Still unverified with real Claude Code:**
+- whether `--max-budget-usd` stops a subscription session;
+- the real wording for an unavailable model;
+- Fable, Opus and Sonnet as session models.

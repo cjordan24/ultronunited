@@ -3,7 +3,7 @@
 Successor `ultron-task-manager`, branch `task-manager` (no remote), 2026-12-11. Built in stages M0–M5 under `../Ultron-Agent-Task-Manager/HANDOFF-AGENT-TASK-MANAGER.md`, each approved by the Director. This is a local release:
 - nothing has been pushed, merged or deployed;
 - the legacy installation is untouched;
-- **the cutover is not done** (`MIGRATION-AND-ROLLBACK.md`).
+- **the cutover is authorized but not done**; it waits for the United repository (`MIGRATION-AND-ROLLBACK.md`).
 
 ## What it is
 
@@ -61,12 +61,13 @@ The Director decides; agents claim and report. It shares the one database, the o
 - **Model:** the opening event, the API's replies and the closing usage all named Haiku 5.5.
 - **Work:** the report was committed on the unit's branch.
 - **Credential and stage:** the credential was revoked as the session ended; the stage stayed running; the throwaway checkout was unchanged.
-- **Not shown:** the session ran the shell's `whoami` instead of the agent command, so `mc-agent` inside a real session is still unseen.
+- **Not shown:** the session ran the shell's `whoami` instead of the agent command.
+
+**A second check** (authorized the same day; `evidence/logs/real-stage-check-2026-12-11-agent-command.json`) named each agent command exactly. `whoami`, a task update, a note and a partial report all worked from the real session and were recorded as agent A through the managed credential. It reported $0.0077. Haiku chose `--reset-safe no` instead of the requested `yes`, and the server recorded what it sent. **Total reported for both checks: $0.0136.**
 
 ## Known limitations
 
 - **Not verified with real Claude Code:**
-  - `mc-agent` used by a real session;
   - whether `--max-budget-usd` stops a subscription session;
   - what Claude Code prints for a model the account cannot use (the stand-in's version is a guess);
   - Fable 5.2, Opus 5.5 and Sonnet 5.5 as session models.
@@ -74,5 +75,5 @@ The Director decides; agents claim and report. It shares the one database, the o
 - **Revoking a gate is API-only.**
 - **Notifications are not refreshed live.** They are read when a view opens and after each action.
 - **No live import while owners keep writing Markdown.** Re-imports show conflicts but make a second record.
-- **The cutover needs the United repository (B1.09) and the Director's approval.**
+- **The cutover is authorized (2026-12-11) but not done.** It waits for the United repository (B1.09).
 - **Agent credentials are access control between cooperating local processes,** not an operating-system sandbox.
