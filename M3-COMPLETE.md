@@ -152,7 +152,17 @@ Run number 186 was given twice: the browser suite and the migration check starte
 3. **A real-session check.** One by-hand session with `scripts/real-run-check.ts`-style tooling would verify model reporting, `--effort` and the cost figure under your subscription. It would be Haiku 5.5, read-only, on a throwaway repository, with a $0.50 limit and 5 minutes. Authorize it now, before M4, or later? It needs your separate authorization either way.
 4. **The Phase 5 wording change.** A session's model text now says whether the model was reported. The old text said "model X" only. Accept it? (It is in the Phase 5 handoff and tests.)
 
-## Next stage: M4 (do not start without authorization)
+## Director decisions (2026-12-11): M3 approved
+
+The Director answered "Take recommended steps and M4".
+1. **Read-only units write only their report:** kept as built.
+2. **Session notifications only for stage units:** kept. Single sessions and Phase 6 runs make no notifications.
+3. **Real-session check:** not authorized yet. No recommendation was given for its timing, and a real launch needs its own explicit authorization, so it stays open. No real session is started in M4.
+4. **The Phase 5 wording change:** accepted.
+
+M4 was authorized in the same answer.
+
+## Next stage: M4 (authorized 2026-12-11)
 
 M4 is the interface, under `HANDOFF-AGENT-TASK-MANAGER.md` § M4. It owns `src/**` and `shared/features.ts`.
 - **What M3 gives it:** these routes, all in `M3-ORCHESTRATION.md`:
