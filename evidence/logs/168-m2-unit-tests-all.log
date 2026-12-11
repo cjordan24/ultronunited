@@ -1,0 +1,134 @@
+
+ RUN  v5.1.2 /Users/chrisjordan/Desktop/Ultron United/ultron-task-manager
+
+ ❯ tests/unit/tasks.test.ts (20 tests | 2 failed) 8629ms
+   ❯ stages and gates (4)
+     × a reopened task revokes the completion and every approval downstream of it 5072ms
+     × the handoff and exports say what is claimed, deferred and approved, from the records 151ms
+ ❯ tests/unit/phase6.test.ts (12 tests | 2 failed) 28798ms
+   ❯ a run (8)
+     × leaves the checkout untouched, and removing its worktrees leaves the repository byte-identical, .git included 5494ms
+     × keeps each unit's commits on its own branch, reviews each read-only, adds up reported cost, and merges nothing 5546ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/phase6.test.ts > a run > leaves the checkout untouched, and removing its worktrees leaves the repository byte-identical, .git included
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/unit/phase6.test.ts:155:3
+    153|
+    154| describe('a run', () => {
+    155|   it('leaves the checkout untouched, and removing its worktrees leaves…
+       |   ^
+    156|     const id = await mission('Add a CSV export.'); // the stand-in cha…
+    157|     const whole = hashTree(repo);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/unit/phase6.test.ts > a run > keeps each unit's commits on its own branch, reviews each read-only, adds up reported cost, and merges nothing
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/unit/phase6.test.ts:194:3
+    192|   });
+    193|
+    194|   it('keeps each unit\'s commits on its own branch, reviews each read-…
+       |   ^
+    195|     const id = await mission('FAKE:commit Add a CSV export.');
+    196|     const before = checkout();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/unit/tasks.test.ts > stages and gates > a reopened task revokes the completion and every approval downstream of it
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/unit/tasks.test.ts:368:3
+    366|   });
+    367|
+    368|   it('a reopened task revokes the completion and every approval downst…
+       |   ^
+    369|     for (const k of ['B1', 'N1', 'C1', 'D1']) await completeStage(k);
+    370|     // A1 has a deferred task and conflicts from earlier; it still com…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/unit/tasks.test.ts > stages and gates > the handoff and exports say what is claimed, deferred and approved, from the records
+AssertionError: expected '# United — project handoff\n\n- Proje…' to match /\| A1 Research and specification \| A…/
+
+- Expected:
+/\| A1 Research and specification \| A \| Running \(revision 2\) \|/
+
++ Received:
+"# United — project handoff
+
+- Project: United (`/private/var/folders/3r/p4w0lyfs0hd9zt_8855_c43h0000gn/T/mc-m1-OVe8N7/united`)
+- Template: united, revision 1. Records last changed 2026-12-11T05:53:02.975Z.
+- Tasks: 38 verified, 1 deferred by the Director (not tested), 2 claimed and awaiting verification, 0 blocked, 0 in progress, 70 not started, of 111.
+- \"Claimed\" means an owner said the task was done. Only \"verified\" was checked by the Director. Shared log authors are self-declared unless marked verified.
+
+## Stages
+
+| Stage | Owner | Status | Verified | Claimed | Deferred | Open | Reset safe | Start approval | Completion approval | Waits for |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 Research and specification | A | Running (revision 1) | 1/8 | 2 | 1 | 4 | no | — | — | — |
+| A2 Design implementation | A | Pending (revision 1) | 0/10 | 0 | 0 | 10 | no | — | — | A1, B1, N1, C1, D1 |
+| B1 Preserve Ultron United and initialize United | B | Complete (revision 1) | 15/15 | 0 | 0 | 0 | yes | 2026-12-11T05:52:58.000Z | 2026-12-11T05:52:59.844Z | — |
+| N1 Stage-completion notifications (part of B1) | B | Complete (revision 1) | 8/8 | 0 | 0 | 0 | yes | 2026-12-11T05:52:59.863Z | 2026-12-11T05:53:00.955Z | — |
+| B2 Infrastructure and Vercel readiness | B | Pending (revision 1) | 0/10 | 0 | 0 | 10 | no | — | — | A1, B1, N1, C1, D1 |
+| C1 Frontend architecture and planning | C | Complete (revision 1) | 8/8 | 0 | 0 | 0 | yes | 2026-12-11T05:52:57.967Z | 2026-12-11T05:53:02.185Z | — |
+| C2 United frontend implementation | C | Pending (revision 1) | 0/10 | 0 | 0 | 10 | no | — | — | A1, B1, N1, C1, D1 |
+| D1 Branding inventory and QA baseline | D | Running (revision 1) | 6/7 | 0 | 0 | 1 | no | 2026-12-11T05:53:02.201Z | — | — |
+| D2 Branding cleanup and regression coverage | D | Pending (revision 1) | 0/8 | 0 | 0 | 8 | no | — | — | A1, B1, N1, C1, D1 |
+| F1 Integration readiness and merge | F | Pending (revision 1) | 0/8 | 0 | 0 | 8 | no | — | — | A2, B2, C2, D2 |
+| F2 Integrated validation and preview | F | Pending (revision 1) | 0/11 | 0 | 0 | 11 | no | — | — | F1 |
+| F3 Production cutover and closeout | F | Pending (revision 1) | 0/8 | 0 | 0 | 8 | no | — | — | F2 |
+
+## Owners
+
+- **A**: Agent A — Creative direction & design system. Preferred model (from the checklist, not verified): Fable (Opus fallback). Branch: `united/design`.
+- **B**: Agent B — Preservation, infrastructure & coordination. Preferred model (from the checklist, not verified): Opus. Branch: `united/infrastructure`.
+- **C**: Agent C — Frontend implementation. Preferred model (from the checklist, not verified): Sonnet. Branch: `united/frontend`.
+- **D**: Agent D — Branding cleanup & quality assurance. Preferred model (from the checklist, not verified): Haiku. Branch: `united/qa`.
+- **F**: Final shared handoff — Integration & release. Preferred model (from the checklist, not verified): not stated. Branch: `united/integration`.
+
+## Blocked
+
+Nothing is recorded as blocked.
+
+## Deferred by the Director (not tested)
+
+- A1.06: Director: out of scope for this release
+
+## Claimed, awaiting verification
+
+- A1.01: snapshot noted
+- A1.03: no evidence given
+
+## Conflicts from the last import (2026-12-11T05:52:57.418Z)
+
+- A1.01 (AGENT-A-DESIGN.md:9): The file says \"Not started\" but the stored status is \"Ready for verification\". The stored status is kept.
+- A1.02 (AGENT-A-DESIGN.md:10): The file says \"Not started\" but the stored status is \"Verified complete\". The stored status is kept.
+- A1.03 (AGENT-A-DESIGN.md:11): The file says \"Not started\" but the stored status is \"Ready for verification\". The stored status is kept.
+- A1 (AGENT-A-DESIGN.md:20): \"Source SHA\" is \"\" in the file and \"abc1234\" in the stored record, which the Director changed. The stored value is kept.
+- A1 (AGENT-A-DESIGN.md:19): The stage record says \"NOT STARTED\" but the stored status is \"Running\", which the Director set. The stored status is kept.
+
+## Recent blockers and decision records in the shared log
+
+- 2026-12-11T10:00:01.000Z B (unverified) / B1, Decision Record, B1.02: Baseline is cc57b55
+"
+
+ ❯ tests/unit/tasks.test.ts:396:16
+    394|     const md = (await api('GET', `/api/workflows/${workflowId}/export/…
+    395|     expect(md).toMatch(/^# United — project handoff/);
+    396|     expect(md).toMatch(/\| A1 Research and specification \| A \| Runni…
+       |                ^
+    397|     expect(md).toMatch(/\| B1 Preserve Ultron United and initialize Un…
+    398|     expect(md).toMatch(/## Deferred by the Director \(not tested\)\n\n…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed | 11 passed (13)
+      Tests  4 failed | 185 passed (189)
+   Start at  00:52:52
+   Duration  30.99s (tests 85%, import 15%)
+

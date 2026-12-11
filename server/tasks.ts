@@ -208,7 +208,7 @@ function tasksOf(db: DB, workflowId: string): ManagedTask[] {
   }
   return (db.prepare(`SELECT t.*, s.key AS stage_key FROM workflow_tasks t JOIN workflow_stages s ON s.id = t.stage_id WHERE t.workflow_id = ? ORDER BY s.position, t.position`).all(workflowId) as Row[]).map((r) => ({
     id: r.id, workflowId: r.workflow_id, stageId: r.stage_id, stageKey: r.stage_key, key: r.key, position: r.position, text: r.text, required: !!r.required,
-    status: r.status, evidence: r.evidence, statusReason: r.status_reason, dependsOn: deps.get(r.id) ?? [],
+    status: r.status, evidence: r.evidence, statusReason: r.status_reason, dependsOn: deps.get(r.id) ?? [], assigneeKey: r.assignee_key ?? null,
     runId: r.run_id, unitId: r.unit_id, sessionId: r.session_id, updatedAt: r.updated_at,
   }));
 }
@@ -714,7 +714,7 @@ function reopenStage(db: DB, stageId: string, reason: string) {
 }
 
 // Why a stage cannot be put to the Director for completion; empty when it can.
-function completionProblems(db: DB, s: Row): string[] {
+export function completionProblems(db: DB, s: Row): string[] {
   const problems: string[] = [];
   const open = db.prepare(`SELECT key FROM workflow_tasks WHERE stage_id = ? AND required = 1 AND status NOT IN ('verified','deferred') ORDER BY position`).all(s.id) as Row[];
   if (open.length) problems.push(`${open.length} required task${open.length === 1 ? ' is' : 's are'} not verified: ${open.map((r) => r.key).join(', ')}.`);
@@ -731,7 +731,7 @@ const STAGE_NEXT: Partial<Record<StageStatus, StageStatus[]>> = {
   awaiting_approval: ['running', 'partial', 'blocked'],
 };
 
-export function setStageStatus(db: DB, stageId: string, input: z.infer<typeof StageStatusInput>): ManagedStage {
+export function setStageStatus(db: DB, stageId: string, input: z.infer<typeof StageStatusInput>, actor: Actor = 'director'): ManagedStage {
   return db.transaction(() => {
     let s = stageRow(db, stageId);
     if (input.resetSafe !== undefined && !!s.reset_safe !== input.resetSafe) {
@@ -739,7 +739,7 @@ export function setStageStatus(db: DB, stageId: string, input: z.infer<typeof St
       const field = record.find((f) => f.key === RESET_KEY);
       if (field) field.value = input.resetSafe ? 'Yes' : 'No';
       db.prepare('UPDATE workflow_stages SET reset_safe = ?, record = ?, updated_at = ? WHERE id = ?').run(input.resetSafe ? 1 : 0, JSON.stringify(record), now(), stageId);
-      stageEvent(db, stageId, 'director', s.status, s.status, s.revision, `Reset safe: ${input.resetSafe ? 'yes' : 'no'}.${input.reason ? ` ${input.reason}` : ''}`);
+      stageEvent(db, stageId, actor, s.status, s.status, s.revision, `Reset safe: ${input.resetSafe ? 'yes' : 'no'}.${input.reason ? ` ${input.reason}` : ''}`);
       s = stageRow(db, stageId);
     }
     if (input.status) {
@@ -753,14 +753,14 @@ export function setStageStatus(db: DB, stageId: string, input: z.infer<typeof St
         const problems = completionProblems(db, s);
         if (problems.length) throw new HttpError(409, problems.join(' '));
       }
-      setStage(db, s, to, 'director', input.reason ?? '');
+      setStage(db, s, to, actor, input.reason ?? '');
     }
     touch(db, s.workflow_id);
     return getWorkflow(db, s.workflow_id).stages.find((x) => x.id === stageId)!;
   })();
 }
 
-export function patchStageRecord(db: DB, stageId: string, input: z.infer<typeof StageRecordPatch>): ManagedStage {
+export function patchStageRecord(db: DB, stageId: string, input: z.infer<typeof StageRecordPatch>, actor: Actor = 'director'): ManagedStage {
   return db.transaction(() => {
     const s = stageRow(db, stageId);
     const record: RecordField[] = JSON.parse(s.record);
@@ -771,7 +771,7 @@ export function patchStageRecord(db: DB, stageId: string, input: z.infer<typeof 
       field.value = f.value;
     }
     db.prepare('UPDATE workflow_stages SET record = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(record), now(), stageId);
-    stageEvent(db, stageId, 'director', s.status, s.status, s.revision, `Stage record changed: ${input.fields.map((f) => f.key).join(', ')}.`);
+    stageEvent(db, stageId, actor, s.status, s.status, s.revision, `Stage record changed: ${input.fields.map((f) => f.key).join(', ')}.`);
     touch(db, s.workflow_id);
     return getWorkflow(db, s.workflow_id).stages.find((x) => x.id === stageId)!;
   })();

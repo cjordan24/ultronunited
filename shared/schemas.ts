@@ -1011,6 +1011,7 @@ export interface StageGate {
 export interface ManagedTask {
   id: string; workflowId: string; stageId: string; stageKey: string; key: string; position: number; text: string; required: boolean;
   status: TaskStatus; evidence: string; statusReason: string; dependsOn: string[]; // task keys
+  assigneeKey: string | null; // set when the Director reassigned it; otherwise the stage's owner does it
   runId: string | null; unitId: string | null; sessionId: string | null; updatedAt: string;
 }
 export interface StageCounts { total: number; verified: number; claimed: number; deferred: number; blocked: number; inProgress: number; notStarted: number }
@@ -1041,3 +1042,57 @@ export interface ImportPreview {
   mappings: string[]; errors: ImportIssue[]; warnings: ImportIssue[]; conflicts: ImportIssue[]; changes: ImportChange[]; unchanged: number;
 }
 export interface ImportRecord { id: string; workflowId: string; at: string; sourceHash: string; files: { name: string; sha256: string; bytes: number }[]; changes: number; conflicts: ImportIssue[]; warnings: ImportIssue[] }
+
+// ---------- Agent communication (M2): credentials, agent requests, note views ----------
+// An agent's identity is its credential: one owner of one workflow. Nothing in a request body says who
+// is acting. Every agent write carries an idempotency key; repeating a request returns its first answer.
+const idempotencyKey = z.string().regex(/^[A-Za-z0-9_.:-]{8,100}$/, 'An idempotency key of 8 to 100 letters, digits or _.:- characters.');
+const noControl = (s: string) => !/[\u0000-\u0008\u000b-\u001f\u007f]/.test(s);
+// A pointer to evidence: a relative path, a commit, a test run or an approval reference. Never a path that leaves the project.
+export const evidencePointer = z.string().trim().min(1).max(500)
+  .refine(noControl, 'Control characters are not allowed.')
+  .refine((s) => !/(^|[\s/\\])\.\.([/\\]|$)/.test(s), 'A path may not go up with "..".')
+  .refine((s) => !/(^|\s)(\/|~|[A-Za-z]:[\\/])/.test(s), 'Give a path relative to the project, not an absolute one.');
+export const reportPath = z.string().trim().min(4).max(300)
+  .refine(noControl, 'Control characters are not allowed.')
+  .refine((s) => /^[\w./ -]+\.md$/.test(s), 'A report is a Markdown file named with letters, digits, spaces, ., _, - and /.')
+  .refine((s) => !s.startsWith('/') && !s.split('/').includes('..'), 'Give a path relative to the project, without "..".');
+const message = z.string().min(1).max(3000).refine((s) => !s.includes('\0') && s.trim().length > 0, 'A message of 1 to 3000 characters.');
+const taskKey = z.string().regex(/^(?:A[12]|B[12]|C[12]|D[12]|N1|F[123])\.\d{2}$/, 'A task ID such as A1.03.');
+
+export const CredentialInput = z.object({
+  owner: z.string().regex(/^[A-Z]$/),
+  label: text(120).min(1), // who holds it, e.g. "Agent A, Claude Desktop"
+  mode: z.enum(['managed', 'manual']),
+  expiresInHours: z.number().int().min(1).max(720).default(24),
+}).strict();
+export const CredentialRevokeInput = z.object({ reason: text(500).min(1) }).strict();
+export const DirectorNoteInput = z.object({
+  kind: z.enum(NOTE_KINDS), to: z.string().regex(/^(?:ALL|DIRECTOR|[A-Z])$/).default('ALL'), task: taskKey.optional(),
+  evidence: evidencePointer.optional(), ref: z.string().uuid().optional(), message,
+}).strict();
+export const AgentNoteInput = DirectorNoteInput.extend({ stage: z.string().regex(/^[A-Z]\d$/), idempotencyKey }).strict();
+export const AgentTaskInput = z.object({
+  status: z.enum(TASK_STATUSES), evidence: evidencePointer.optional(), reason: text(2000).optional(), idempotencyKey,
+}).strict();
+export const AgentReportInput = z.object({
+  status: z.enum(['complete', 'partial', 'blocked']), reportPath, summary: message, resetSafe: z.boolean(), reason: text(2000).optional(), idempotencyKey,
+}).strict();
+export const ResolveInput = z.object({ state: z.enum(['resolved', 'open']), reason: text(1000).min(1), idempotencyKey: idempotencyKey.optional() }).strict();
+export const ReadInput = z.object({ upTo: z.number().int().min(0) }).strict();
+export const AssignInput = z.object({ owner: z.string().regex(/^[A-Z]$/), reason: text(1000).min(1) }).strict();
+
+export const RESOLVABLE_KINDS: NoteKind[] = ['blocker', 'question', 'dependency', 'proposal'];
+export interface AgentCredential {
+  id: string; workflowId: string; ownerKey: string; label: string; mode: 'managed' | 'manual';
+  createdAt: string; expiresAt: string; revokedAt: string | null; revokedReason: string | null; lastUsedAt: string | null;
+}
+export interface NoteView extends SharedNote {
+  seq: number;
+  resolution: 'open' | 'resolved' | null; // null: a kind that is not resolved (update, decision, completion, correction)
+  resolutionBy: string | null; resolutionAt: string | null; resolutionReason: string | null;
+  // How it came in: imported from the interim file (author unverified), posted by the Director, or posted with an
+  // agent credential issued for a managed session or for one the Director registered by hand (manual, external).
+  via: 'interim-log' | 'director' | 'managed' | 'manual';
+  mention: boolean; unread: boolean; // for the reader asking
+}

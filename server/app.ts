@@ -30,6 +30,8 @@ import { getInstallRow, install, planInstall, refresh, uninstall } from './insta
 import { assignmentMarkdown, claudeCodePrompt, handoffMarkdown } from './render.ts';
 import * as store from './store.ts';
 import * as tasks from './tasks.ts';
+import * as comms from './comms.ts';
+import { AgentNoteInput, AgentReportInput, AgentTaskInput, AssignInput, CredentialInput, CredentialRevokeInput, DirectorNoteInput, ReadInput, ResolveInput } from '../shared/schemas.ts';
 import { GateInput, GateRevokeInput, ImportConfirm, ImportInput, StageRecordPatch, StageStatusInput, TaskDependencyInput, TaskStatusInput } from '../shared/schemas.ts';
 
 interface Ctx {
@@ -42,6 +44,7 @@ interface Ctx {
   params: string[];
   query: URLSearchParams;
   body: unknown;
+  auth: string | undefined; // the Authorization header; read only by the agent routes
 }
 // A handler returns JSON-serialisable data, or a file to send as text.
 type Result = unknown | { file: string; type: string; content: string | Buffer };
@@ -77,7 +80,7 @@ const routes: Route[] = [
   ['POST', /^\/api\/projects$/, ({ db, body }) => store.createProject(db, ProjectInput.parse(body))],
   ['GET', new RegExp(`^/api/projects/${ID}$`), ({ db, params }) => store.getProject(db, params[0])],
   ['PATCH', new RegExp(`^/api/projects/${ID}$`), ({ db, params, body }) => store.updateProject(db, params[0], ProjectPatch.parse(body))],
-  ['DELETE', new RegExp(`^/api/projects/${ID}$`), ({ db, dataDir, params }) => { notRunning(db, { projectId: params[0] }, 'removing the project'); noWorktrees(db, { projectId: params[0] }, 'removing the project'); store.deleteProject(db, params[0]); shots.removeStore(dataDir, params[0]); }],
+  ['DELETE', new RegExp(`^/api/projects/${ID}$`), ({ db, dataDir, params }) => { notRunning(db, { projectId: params[0] }, 'removing the project'); noWorktrees(db, { projectId: params[0] }, 'removing the project'); if (comms.hasWorkflow(db, params[0])) throw new HttpError(409, 'This project holds a task-manager workflow, whose records and history would be deleted with it. It cannot be removed.'); store.deleteProject(db, params[0]); shots.removeStore(dataDir, params[0]); }],
   ['POST', new RegExp(`^/api/projects/${ID}/open$`), ({ db, params }) => store.openProject(db, params[0])],
   ['POST', new RegExp(`^/api/projects/${ID}/rescan$`), ({ db, params }) => store.rescanProject(db, params[0])],
 
@@ -266,9 +269,7 @@ const routes: Route[] = [
   ['POST', new RegExp(`^/api/projects/${ID}/workflows/import$`), ({ db, params, body }) => tasks.confirmImport(db, params[0], ImportConfirm.parse(body))],
   ['GET', new RegExp(`^/api/workflows/${ID}$`), ({ db, params }) => tasks.getWorkflow(db, params[0])],
   ['GET', new RegExp(`^/api/workflows/${ID}/imports$`), ({ db, params }) => tasks.listImports(db, params[0])],
-  ['GET', new RegExp(`^/api/workflows/${ID}/notes$`), ({ db, params, query }) => tasks.listNotes(db, params[0], {
-    stage: query.get('stage') ?? undefined, author: query.get('author') ?? undefined, kind: query.get('kind') ?? undefined, limit: query.has('limit') ? Number(query.get('limit')) || undefined : undefined,
-  })],
+  ['GET', new RegExp(`^/api/workflows/${ID}/notes$`), ({ db, params, query }) => comms.listNoteViews(db, params[0], 'DIRECTOR', noteFilter(query))],
   ['GET', new RegExp(`^/api/workflows/${ID}/export/checklist/([A-Z])\\.md$`), ({ db, params }) => { const c = tasks.checklistMarkdown(db, params[0], params[1]); return file(c.name, 'text/markdown', c.content); }],
   ['GET', new RegExp(`^/api/workflows/${ID}/export/shared-log\\.md$`), ({ db, params }) => file('SHARED-AGENT-LOG.md', 'text/markdown', tasks.sharedLogMarkdown(db, params[0]))],
   ['GET', new RegExp(`^/api/workflows/${ID}/export/handoff\\.md$`), ({ db, params }) => file('PROJECT-HANDOFF.md', 'text/markdown', tasks.workflowHandoffMarkdown(db, params[0]))],
@@ -280,7 +281,34 @@ const routes: Route[] = [
   ['PATCH', new RegExp(`^/api/stages/${ID}/record$`), ({ db, params, body }) => tasks.patchStageRecord(db, params[0], StageRecordPatch.parse(body))],
   ['POST', new RegExp(`^/api/stages/${ID}/gates$`), ({ db, params, body }) => tasks.approveGate(db, params[0], GateInput.parse(body))],
   ['POST', new RegExp(`^/api/gates/${ID}/revoke$`), ({ db, params, body }) => tasks.revokeGate(db, params[0], GateRevokeInput.parse(body).reason)],
+
+  // ---------- Agent communication (M2) ----------
+  // The Director's: credentials, notes, resolution, reading place, reassignment.
+  ['GET', new RegExp(`^/api/workflows/${ID}/credentials$`), ({ db, params }) => comms.listCredentials(db, params[0])],
+  ['POST', new RegExp(`^/api/workflows/${ID}/credentials$`), ({ db, params, body }) => comms.issueCredential(db, params[0], CredentialInput.parse(body))],
+  ['POST', new RegExp(`^/api/credentials/${ID}/revoke$`), ({ db, params, body }) => comms.revokeCredential(db, params[0], CredentialRevokeInput.parse(body).reason)],
+  ['POST', new RegExp(`^/api/workflows/${ID}/notes$`), ({ db, params, body }) => comms.directorNote(db, params[0], DirectorNoteInput.parse(body))],
+  ['POST', new RegExp(`^/api/workflows/${ID}/notes/read$`), ({ db, params, body }) => comms.markRead(db, params[0], 'DIRECTOR', ReadInput.parse(body).upTo)],
+  ['POST', new RegExp(`^/api/workflows/${ID}/notes/${ID}/resolve$`), ({ db, params, body }) => comms.resolveNote(db, params[0], params[1], 'DIRECTOR', ResolveInput.parse(body))],
+  ['POST', new RegExp(`^/api/tasks/${ID}/assign$`), ({ db, params, body }) => comms.assignTask(db, params[0], AssignInput.parse(body))],
+  // The agent's: identity from the credential in the Authorization header only.
+  ['GET', /^\/api\/agent\/whoami$/, ({ db, auth }) => comms.whoami(db, comms.authenticate(db, auth))],
+  ['GET', /^\/api\/agent\/tasks$/, ({ db, auth }) => comms.agentTasks(db, comms.authenticate(db, auth))],
+  ['GET', /^\/api\/agent\/notes$/, ({ db, auth, query }) => { const c = comms.authenticate(db, auth); return comms.listNoteViews(db, c.workflowId, c.ownerKey, noteFilter(query)); }],
+  ['POST', /^\/api\/agent\/notes$/, ({ db, auth, body }) => comms.agentNote(db, comms.authenticate(db, auth), AgentNoteInput.parse(body))],
+  ['POST', /^\/api\/agent\/notes\/read$/, ({ db, auth, body }) => { const c = comms.authenticate(db, auth); return comms.markRead(db, c.workflowId, c.ownerKey, ReadInput.parse(body).upTo); }],
+  ['POST', new RegExp(`^/api/agent/notes/${ID}/resolve$`), ({ db, auth, params, body }) => comms.agentResolve(db, comms.authenticate(db, auth), params[0], ResolveInput.parse(body))],
+  ['POST', /^\/api\/agent\/tasks\/((?:A[12]|B[12]|C[12]|D[12]|N1|F[123])\.\d{2})\/status$/, ({ db, auth, params, body }) => comms.agentTaskStatus(db, comms.authenticate(db, auth), params[0], AgentTaskInput.parse(body))],
+  ['POST', /^\/api\/agent\/stages\/([A-Z]\d)\/report$/, ({ db, auth, params, body }) => comms.agentReport(db, comms.authenticate(db, auth), params[0], AgentReportInput.parse(body))],
 ];
+
+function noteFilter(q: URLSearchParams) {
+  const flag = (k: string) => q.get(k) === '1' || q.get(k) === 'true';
+  return {
+    stage: q.get('stage') ?? undefined, author: q.get('author') ?? undefined, kind: q.get('kind') ?? undefined, to: q.get('to') ?? undefined,
+    mentions: flag('mentions'), unread: flag('unread'), open: flag('open'), limit: q.has('limit') ? Number(q.get('limit')) || undefined : undefined,
+  };
+}
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const isLocal = (hostHeader: string | undefined) => {
@@ -362,10 +390,11 @@ export function createApp(options: { dbFile: string; staticDir?: string; llm?: L
         const body = method === 'POST' || method === 'PATCH' ? await readJson(req, url.pathname.startsWith('/api/hooks/') ? 32_000_000 : undefined) : undefined; // a hook payload carries the file being written
         const { address, port } = server.address() as AddressInfo;
         const baseUrl = `http://${address.includes(':') ? `[${address}]` : address}:${port}`;
-        const result = (await handler({ db, llm, baseUrl, dataDir, supervisor, orchestrator, params: match.slice(1), query: url.searchParams, body })) as any;
+        const result = (await handler({ db, llm, baseUrl, dataDir, supervisor, orchestrator, params: match.slice(1), query: url.searchParams, body, auth: req.headers.authorization })) as any;
         // Every change is logged by what it was and which record it touched. Bodies are never logged.
         // Hook calls come from a session, not the user; what they block is logged where it is decided.
-        if (method !== 'GET' && !url.pathname.startsWith('/api/hooks/')) {
+        // Agent requests are audited where they are applied, under the agent's owner key.
+        if (method !== 'GET' && !url.pathname.startsWith('/api/hooks/') && !url.pathname.startsWith('/api/agent/')) {
           const action = `${method} ${url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')}`;
           store.audit(db, 'user', action, match[1] ?? (typeof result?.id === 'string' ? result.id : null));
         }

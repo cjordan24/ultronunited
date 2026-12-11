@@ -121,3 +121,16 @@ export function classifyFailure(run: { exitStatus: number | null; error: string;
   if (earlier.some((e) => e.passed)) return { classification: 'this-change', basis: 'The same command passed earlier in this mission, before the files changed.' };
   return { classification: 'unknown', basis: 'The repository has changed since install and this command has no earlier passing run to compare with.' };
 }
+
+// A hooked session talks to Mission Control only through the installed agent command, which acts with the
+// session's own credential. A command that calls the API directly, opens Mission Control's database or
+// prints the credential is refused. Like the lists above, this recognises forms; it is not a sandbox.
+const SERVER_API = /(?:127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0)(?::\d+)?\/api(?:\/|\b)/i;
+const DATABASE = /mission-control\.db\b/i;
+const TOKEN = /\bMC_AGENT_TOKEN\b|(?:^|[;&|(]\s*)(?:env|printenv|export\s+-p|set)\s*(?:$|[;&|)])/;
+export function checkServerAccess(command: string): Verdict {
+  if (SERVER_API.test(command)) return { allow: false, kind: 'command', reason: 'The command calls Mission Control\'s API directly. Use the agent command (sh .claude/hooks/mc-agent.sh), which acts with this session\'s own credential.' };
+  if (DATABASE.test(command)) return { allow: false, kind: 'command', reason: 'The command names Mission Control\'s database. Its records are changed only through Mission Control.' };
+  if (TOKEN.test(command)) return { allow: false, kind: 'command', reason: 'The command would show the session\'s agent credential. The agent command reads it itself; it is never printed.' };
+  return ALLOW;
+}

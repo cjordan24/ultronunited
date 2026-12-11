@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { RESOURCE_PROFILE_DEFS } from '../shared/features.ts';
 import type { Assignment, Install, InstallFile, InstallPlan, Project } from '../shared/schemas.ts';
 import { agentMarkdown } from './agents.ts';
@@ -18,6 +19,12 @@ import * as store from './store.ts';
 
 const HOOK = '.claude/hooks/mission-control.sh';
 const SETTINGS = '.claude/settings.local.json';
+// The agent command (M2). Installed only for a project with a task-manager workflow, beside the hook
+// script, and allowed by name in the session's permissions. It runs the CLI from Mission Control's own
+// folder; nothing of it lives in the project except this wrapper, which .claude/ protection keeps unedited.
+const AGENT_CMD = '.claude/hooks/mc-agent.sh';
+const AGENT_CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'mc-agent.mjs');
+export const AGENT_RULES = [`Bash(sh ${AGENT_CMD})`, `Bash(sh ${AGENT_CMD} *)`, `Bash(${AGENT_CMD})`, `Bash(${AGENT_CMD} *)`];
 const EVENTS: [event: string, matcher: string, arg: string][] = [
   ['PreToolUse', 'Edit|Write|NotebookEdit|Bash', 'pre'],
   ['PostToolUse', 'Bash', 'post'],
@@ -28,7 +35,7 @@ const sha = (data: Buffer | string) => createHash('sha256').update(data).digest(
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 interface Written extends InstallFile { before: string | null; written: string } // before: base64 of the replaced bytes; written: sha256
-interface Manifest { files: Written[]; createdDirs: string[]; hookCommandPrefix: string }
+interface Manifest { files: Written[]; createdDirs: string[]; hookCommandPrefix: string; allowRules?: string[] }
 
 export const scopeFilesOf = (a: Assignment) => (a.structure.sections.relevantFiles ?? []).filter((i) => i.source === 'user').map((i) => i.text);
 export const retryLimitOf = (a: Assignment) => RESOURCE_PROFILE_DEFS.find((p) => p.key === a.structure.resourceProfile)!.retryLimit;
@@ -58,6 +65,17 @@ printf '%s' "$out"
 `;
 }
 
+function agentCommandScript(baseUrl: string, installId: string): string {
+  return `#!/bin/sh
+# Installed by CodeStar Mission Control (install ${installId}). Remove it with Uninstall in Mission Control.
+# The agent command: this session's tasks and the shared log of its workflow. It acts only as the owner
+# named by the session's own credential (MC_AGENT_TOKEN), which it reads itself and never prints.
+MC_URL=${shellQuote(baseUrl)}
+export MC_URL
+exec node ${shellQuote(AGENT_CLI)} "$@"
+`;
+}
+
 function agentFiles(db: DB, assignmentId: string) {
   const { assignment, team } = teamFor(db, assignmentId);
   const out: { path: string; kind: InstallFile['kind']; content: string }[] = [];
@@ -70,6 +88,8 @@ function contents(db: DB, assignmentId: string, root: string, baseUrl: string, i
   const assignment = store.getAssignment(db, assignmentId);
   const out = agentFiles(db, assignmentId);
   out.push({ path: HOOK, kind: 'hook', content: hookScript(baseUrl, installId) });
+  const withAgentCommand = !!assignment.projectId && !!db.prepare('SELECT 1 FROM workflows WHERE project_id = ?').get(assignment.projectId);
+  if (withAgentCommand) out.push({ path: AGENT_CMD, kind: 'hook', content: agentCommandScript(baseUrl, installId) });
 
   const prefix = `sh ${shellQuote(join(root, HOOK))} `;
   let settings: Record<string, any> = {};
@@ -79,8 +99,19 @@ function contents(db: DB, assignmentId: string, root: string, baseUrl: string, i
   }
   const hooks = { ...(settings.hooks ?? {}) };
   for (const [event, matcher, arg] of EVENTS) hooks[event] = [...(hooks[event] ?? []), { matcher, hooks: [{ type: 'command', command: prefix + arg, timeout: 15 }] }];
-  out.push({ path: SETTINGS, kind: 'settings', content: JSON.stringify({ ...settings, hooks }, null, 2) + '\n' });
-  return { assignment, files: out, prefix };
+  const merged: Record<string, any> = { ...settings, hooks };
+  const allowRules: string[] = [];
+  if (withAgentCommand) {
+    const permissions = settings.permissions ?? {};
+    if (typeof permissions !== 'object' || Array.isArray(permissions) || (permissions.allow !== undefined && !Array.isArray(permissions.allow))) {
+      throw new HttpError(409, `${SETTINGS} in the project has permissions in a form Mission Control cannot merge into safely.`);
+    }
+    const allow: unknown[] = [...(permissions.allow ?? [])];
+    for (const rule of AGENT_RULES) if (!allow.includes(rule)) { allow.push(rule); allowRules.push(rule); }
+    merged.permissions = { ...permissions, allow };
+  }
+  out.push({ path: SETTINGS, kind: 'settings', content: JSON.stringify(merged, null, 2) + '\n' });
+  return { assignment, files: out, prefix, allowRules };
 }
 
 function projectOf(db: DB, a: Assignment, folder?: string): Project {
@@ -138,8 +169,8 @@ export function install(db: DB, assignmentId: string, baseUrl: string, into?: { 
   const project = into ? { ...real, path: into.root } : real;
   if (!into && activeInstall(db, project.id)) throw new HttpError(409, 'This project already has enforcement installed. Uninstall it first.');
   const id = randomUUID();
-  const { files, prefix } = contents(db, assignmentId, project.path, baseUrl, id);
-  const manifest: Manifest = { files: [], createdDirs: [], hookCommandPrefix: prefix };
+  const { files, prefix, allowRules } = contents(db, assignmentId, project.path, baseUrl, id);
+  const manifest: Manifest = { files: [], createdDirs: [], hookCommandPrefix: prefix, ...(allowRules.length ? { allowRules } : {}) };
 
   for (const f of files) {
     const target = join(project.path, f.path);
@@ -184,6 +215,11 @@ export function uninstall(db: DB, installId: string): Install {
           if (settings.hooks[event].length === 0) delete settings.hooks[event];
         }
         if (settings.hooks && Object.keys(settings.hooks).length === 0) delete settings.hooks;
+        if (manifest.allowRules?.length && Array.isArray(settings.permissions?.allow)) {
+          settings.permissions.allow = settings.permissions.allow.filter((r: unknown) => !manifest.allowRules!.includes(r as string));
+          if (settings.permissions.allow.length === 0) delete settings.permissions.allow;
+          if (Object.keys(settings.permissions).length === 0) delete settings.permissions;
+        }
         writeFileSync(target, JSON.stringify(settings, null, 2) + '\n');
         outcomes[f.path] = 'Changed after install, so only Mission Control\'s hook entries were removed. Not byte-identical to its earlier contents.';
       } catch {

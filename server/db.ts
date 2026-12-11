@@ -584,6 +584,53 @@ const MIGRATIONS: string[] = [
       OR NEW.candidate IS NOT OLD.candidate OR NEW.reason IS NOT OLD.reason OR NEW.approved_by IS NOT OLD.approved_by OR NEW.approved_at IS NOT OLD.approved_at
     BEGIN SELECT RAISE(ABORT, 'a gate can only be revoked, once, with a reason'); END;
   `,
+  // 12: Agent communication (M2). A credential is one owner's access to one workflow, kept only as a hash,
+  // with an expiry and a revocation. Each agent write is kept against its idempotency key, so a repeated
+  // request is answered, not applied twice. A note's resolution and each reader's place are kept beside
+  // the append-only log, which is never rewritten. A task can be reassigned by the Director.
+  `
+  ALTER TABLE workflow_tasks ADD COLUMN assignee_key TEXT;
+  CREATE TABLE agent_credentials (
+    id TEXT PRIMARY KEY,
+    workflow_id TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    owner_key TEXT NOT NULL,
+    label TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK (mode IN ('managed','manual')),
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    revoked_reason TEXT,
+    last_used_at TEXT
+  );
+  CREATE TABLE agent_requests (
+    credential_id TEXT NOT NULL REFERENCES agent_credentials(id) ON DELETE CASCADE,
+    idempotency_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    response TEXT NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (credential_id, idempotency_key)
+  );
+  CREATE TABLE note_resolutions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    workflow_id TEXT NOT NULL,
+    note_id TEXT NOT NULL,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('open','resolved')),
+    reason TEXT NOT NULL,
+    FOREIGN KEY (workflow_id, note_id) REFERENCES workflow_notes(workflow_id, id) ON DELETE CASCADE
+  );
+  CREATE INDEX note_resolutions_note ON note_resolutions(workflow_id, note_id, id);
+  CREATE TRIGGER note_resolutions_append_only BEFORE UPDATE ON note_resolutions BEGIN SELECT RAISE(ABORT, 'resolutions are append-only'); END;
+  CREATE TABLE note_cursors (
+    workflow_id TEXT NOT NULL REFERENCES workflows(id) ON DELETE CASCADE,
+    reader TEXT NOT NULL,
+    last_seq INTEGER NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (workflow_id, reader)
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

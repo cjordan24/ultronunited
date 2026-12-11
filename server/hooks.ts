@@ -11,7 +11,7 @@ import type { Assignment, BlockedAction, Enforcement, FailureClass, TestRun } fr
 import type { DB } from './db.ts';
 import { HttpError } from './http.ts';
 import { activeInstall, fingerprint, getInstallRow, isStale, retryLimitOf, scopeFilesOf } from './install.ts';
-import { checkCommand, checkEdit, classifyFailure, isTestCommand, retryVerdict, sameCommand, writeTargets, type Verdict } from './policy.ts';
+import { checkCommand, checkEdit, checkServerAccess, classifyFailure, isTestCommand, retryVerdict, sameCommand, writeTargets, type Verdict } from './policy.ts';
 import * as store from './store.ts';
 import { fileExistsInRepo } from './scan.ts';
 
@@ -136,6 +136,7 @@ export function preToolUse(db: DB, installId: string, body: unknown) {
     target = command.slice(0, 500);
     const supervisor = agent ? store.listAgents(db).find((a) => a.id === agent && a.readOnly) : undefined;
     verdict = checkCommand(command, supervisor?.title ?? null, rules.has('const-protect-work'));
+    if (verdict.allow) verdict = checkServerAccess(command);
     // Files the command plainly writes are held to the same rule as an edit. Paths outside the
     // repository (a log in /tmp) and paths Git ignores (build output) are not the mission's concern.
     for (const t of verdict.allow ? writeTargets(command) : []) {
