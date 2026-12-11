@@ -14,7 +14,7 @@ No paid session was started, nothing was pushed, and Vercel, CodeStar, `cloud/` 
   - read who it is, its own tasks and the workflow's notes;
   - post notes under its own stages;
   - claim or update its own tasks while their stage is ready or under way;
-  - resolve entries addressed to it or written by it;
+  - resolve an entry addressed to one owner, when it is that owner or the entry's author (an entry addressed to ALL is resolved by the Director);
   - report on its own stages.
 
   It cannot verify, defer, reopen, approve a gate, reassign, or reach another workflow. A claim stays `ready_for_verification`. A "complete" report is refused until the stage meets its completion conditions, and even then it only asks for the Director's approval.
@@ -93,7 +93,7 @@ The `comms.test.ts` tests cover:
   - `server/install.ts`: the agent command and its allow rules, and their removal on uninstall.
   - `server/tasks.ts` (an M1 file): additive changes only. `setStageStatus` and `patchStageRecord` take an actor, defaulting to `director`; `completionProblems` is exported; tasks carry `assigneeKey`.
   - `CLAUDE.md`: the M2 rules.
-  - `evidence/`: runs 166–175.
+  - `evidence/`: runs 166–176.
 
 ## Not done, blockers, limits
 
